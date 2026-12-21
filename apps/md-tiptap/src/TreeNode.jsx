@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { t, useLang } from '@md/editor-tiptap'
 import { samePath } from './core.js'
 import { listDir } from './repos.js'
 
@@ -12,6 +13,7 @@ const under = (path, dir) =>
  * 폴더 줄에는 `data-drop` 을 달아 놓아야 끌어다 놓을 자리로 찾힌다.
  */
 export default function TreeNode({ repo, entry, depth, activePath, onOpen, ops, drag, catalog, exp }) {
+  useLang()
   // 지난번에 펼쳐 둔 폴더는 펼친 채로 뜬다 (RepoTree 의 exp — 환경 파일)
   const [open, setOpen] = useState(() => !!(entry.is_dir && exp?.has(entry.path)))
   const [kids, setKids] = useState(null)
@@ -117,11 +119,11 @@ export default function TreeNode({ repo, entry, depth, activePath, onOpen, ops, 
       </div>
       {open && (
         kids === null
-          ? <div className="node muted" style={sub}>읽는 중…</div>
+          ? <div className="node muted" style={sub}>{t('읽는 중…')}</div>
           : error
             ? <div className="node err" style={sub}>{error}</div>
             : kids.length === 0
-              ? <div className="node muted" style={sub}>(비어 있음)</div>
+              ? <div className="node muted" style={sub}>{t('(비어 있음)')}</div>
               : kids.map((k) => (
                   <TreeNode key={k.path} repo={repo} entry={k} depth={depth + 1} exp={exp}
                             activePath={activePath} onOpen={onOpen} ops={ops} drag={drag} catalog={catalog} />

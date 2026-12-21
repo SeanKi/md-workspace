@@ -6,7 +6,7 @@ Windows에서는 **MDNotePad+.exe 하나**로 두 가지 모드를 사용합니�
 
 문서는 실제 `.md` 파일로 저장하므로 VS Code, Obsidian, GitHub 등에서도 열 수 있습니다.
 
-**현재 버전: 1.16.6** (Windows · Android) · [최신 릴리스](https://github.com/SeanKi/md-workspace/releases/latest) · [변경 이력](https://github.com/SeanKi/md-workspace/blob/tiptap-spike/docs/Update_History.md)
+**현재 버전: 1.16.7** (Windows · Android) · [최신 릴리스](https://github.com/SeanKi/md-workspace/releases/latest) · [변경 이력](https://github.com/SeanKi/md-workspace/blob/tiptap-spike/docs/Update_History.md)
 
 ![MDNotePad+ 1.16.5 동기화 모드 — 저장소 검색과 Mermaid 문서 편집 화면](docs/images/mdnotepad-plus-1.16.5.png)
 
@@ -16,11 +16,11 @@ Windows에서는 **MDNotePad+.exe 하나**로 두 가지 모드를 사용합니�
 
 | 종류 | 다운로드 | 실행 방법 |
 |---|---|---|
-| **MDNotePad+ 1.16.6** | [MDNotePad+.exe](https://github.com/SeanKi/md-workspace/releases/download/v1.16.6/MDNotePad%2B.exe) | Windows에서 받아서 실행합니다. 설치가 필요 없습니다. |
-| **MDNotePad+(동기화 모드) 1.16.6** | 위와 같은 실행 파일 | 바로 가기의 대상 끝에 `--sync`를 붙입니다. |
-| **MDNotePad+ Android** | [MDNotePad+-arm64.apk (1.16.6)](https://github.com/SeanKi/md-workspace/releases/download/v1.16.6/MDNotePad%2B-arm64.apk) | 64비트 Android 기기에 APK를 설치합니다. |
+| **MDNotePad+ 1.16.7** | [MDNotePad+.exe](https://github.com/SeanKi/md-workspace/releases/download/v1.16.7/MDNotePad%2B.exe) | Windows에서 받아서 실행합니다. 설치가 필요 없습니다. |
+| **MDNotePad+(동기화 모드) 1.16.7** | 위와 같은 실행 파일 | 바로 가기의 대상 끝에 `--sync`를 붙입니다. |
+| **MDNotePad+ Android** | [MDNotePad+-arm64.apk (1.16.7)](https://github.com/SeanKi/md-workspace/releases/download/v1.16.7/MDNotePad%2B-arm64.apk) | 64비트 Android 기기에 APK를 설치합니다. |
 
-Android APK도 **1.16.6**으로 Windows와 같은 기능을 담았습니다. Windows 전용인 PDF 저장 · 탐색기 연결은 Android에 없습니다.
+Android APK도 **1.16.7**으로 Windows와 같은 기능을 담았습니다. Windows 전용인 PDF 저장 · 탐색기 연결은 Android에 없습니다.
 
 Windows는 **Windows 10/11 64비트와 WebView2 Runtime**이 필요합니다. Android APK는 **Android 7.0(API 24) 이상, arm64**용 시험 서명 빌드입니다.
 
@@ -67,6 +67,22 @@ Windows 동기화 모드 실행 예:
 3. 다른 PC나 Android에서도 같은 원격 저장소를 연결합니다. 다른 기기에서 고친 내용은 동기화 후 이어서 편집할 수 있습니다.
 
 WebDAV 동기화와 Git 커밋은 별개입니다. 기기 사이의 문서는 WebDAV로 맞추며, Git 커밋은 로컬 변경 이력을 남기는 기능입니다.
+
+## 1.16.7에서 새로 할 수 있는 일
+
+### 화면을 영어로도 볼 수 있습니다
+
+⚙ 설정 맨 앞 **Language / 언어**에서 **한국어 · English · 자동**을 고릅니다. 고르는 즉시 바뀌고 다시 켤 필요가 없습니다. 자동은 Windows 표시 언어를 따릅니다.
+
+### 동기화가 멈춰 있던 저장소가 다시 맞춰집니다
+
+올리다 끊겨 원격의 목록 파일이 비어 버린 저장소는 그 뒤로 동기화가 매번 실패했습니다. 이제 원격에 남아 있는 문서들로 목록을 다시 짓고 이어서 맞춥니다.
+
+### 혼자 쓰는데 "파일이 밖에서 바뀌었습니다"가 뜨던 것을 고쳤습니다
+
+자동 저장하는 찰나에 파일 감시가 저장 중인 파일을 바뀐 것으로 잘못 보던 것입니다.
+
+설정 파일 이름이 `MDNotePad+.ini`로 바뀌었습니다. 예전 `MDTiptap.ini`는 처음 실행할 때 자동으로 이름이 바뀝니다.
 
 ## 1.16.6에서 새로 할 수 있는 일
 
@@ -116,7 +132,7 @@ Android에서는 저장소와 원격 연결을 사용하는 **동기화 모드**
 
 QR에는 연결 비밀번호가 들어 있으므로 읽은 뒤 닫고, 다른 사람에게 공유하지 마세요.
 
-현재 공개 APK는 [1.16.6 릴리스](https://github.com/SeanKi/md-workspace/releases/tag/v1.16.6)의 `MDNotePad+-arm64.apk`입니다. 시험 서명 APK이므로 기기에서 해당 설치 경로의 **알 수 없는 앱 설치**를 허용해야 할 수 있습니다. Windows 전용인 PDF 저장과 탐색기 파일 연결 기능은 Android에 없습니다.
+현재 공개 APK는 [1.16.7 릴리스](https://github.com/SeanKi/md-workspace/releases/tag/v1.16.7)의 `MDNotePad+-arm64.apk`입니다. 시험 서명 APK이므로 기기에서 해당 설치 경로의 **알 수 없는 앱 설치**를 허용해야 할 수 있습니다. Windows 전용인 PDF 저장과 탐색기 파일 연결 기능은 Android에 없습니다.
 
 ## 자주 쓰는 단축키 — Windows
 
@@ -135,7 +151,7 @@ QR에는 연결 비밀번호가 들어 있으므로 읽은 뒤 닫고, 다른 �
 
 ## 설정과 문서 보관
 
-Windows 설정과 최근 문서 목록은 실행 파일 옆의 **MDTiptap.ini**에 저장합니다. 원격 비밀번호는 Windows 자격 증명 저장소를 사용하므로, INI 파일만 복사하면 다른 PC에 비밀번호까지 옮겨지는 것은 아닙니다.
+Windows 설정과 최근 문서 목록은 실행 파일 옆의 **MDNotePad+.ini**에 저장합니다(예전 `MDTiptap.ini` 는 처음 실행할 때 자동으로 이름이 바뀝니다). 원격 비밀번호는 Windows 자격 증명 저장소를 사용하므로, INI 파일만 복사하면 다른 PC에 비밀번호까지 옮겨지는 것은 아닙니다.
 
 문서는 등록한 폴더의 실제 `.md` 파일입니다. 다른 편집기와 함께 사용할 수 있으며, 이미지는 문서에서 참조하는 파일로 보관합니다. 설정·기록을 별도 폴더에 두려면 `--home`을 사용합니다.
 
@@ -145,12 +161,12 @@ Windows 설정과 최근 문서 목록은 실행 파일 옆의 **MDTiptap.ini**�
 
 ## 직접 빌드하기
 
-현재 제품 소스는 **tiptap-spike** 브랜치에서 개발합니다. 아래 명령은 **1.16.6 태그**를 기준으로 합니다. 준비물은 Node.js와 npm, Rust, Visual Studio C++ 빌드 도구입니다.
+현재 제품 소스는 **tiptap-spike** 브랜치에서 개발합니다. 아래 명령은 **1.16.7 태그**를 기준으로 합니다. 준비물은 Node.js와 npm, Rust, Visual Studio C++ 빌드 도구입니다.
 
 ```bat
 git clone https://github.com/SeanKi/md-workspace.git
 cd md-workspace
-git checkout v1.16.6
+git checkout v1.16.7
 npm ci
 
 npm run build -w md-tiptap
@@ -176,7 +192,7 @@ cd apps\md-tiptap
 | `crates/md-core` | 파일 입출력·검색·변경 감지 등 공통 기능 |
 | `apps/md-editor`, `apps/md-sync-note` | 이전 MD Notepad·MDSyncNote 앱 소스 |
 
-이전 앱의 `MD-Notepad-portable.exe`, `MDSyncNote-portable.exe`는 과거 릴리스에서 받을 수 있습니다. **1.16.6 릴리스는 MDNotePad+.exe와 Android APK를 배포합니다.**
+이전 앱의 `MD-Notepad-portable.exe`, `MDSyncNote-portable.exe`는 과거 릴리스에서 받을 수 있습니다. **1.16.7 릴리스는 MDNotePad+.exe와 Android APK를 배포합니다.**
 
 - [변경 이력](https://github.com/SeanKi/md-workspace/blob/tiptap-spike/docs/Update_History.md)
 - [Windows 파일 연결 안내](https://github.com/SeanKi/md-workspace/blob/tiptap-spike/docs/Windows_File_Association.md)

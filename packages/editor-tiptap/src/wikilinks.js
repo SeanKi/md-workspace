@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { revealIn } from './reveal.js'
+import { t } from './i18n.js'
 
 /*
  * Obsidian 식 내부 링크 `[[노트]]` · `[[노트#제목]]` · `[[노트|보이는 이름]]` · `![[그림.png]]`.
@@ -44,7 +45,7 @@ const decorate = (doc, list) => DecorationSet.create(doc, list.map((w) =>
   Decoration.inline(w.from, w.to, {
     class: 'md-wikilink',
     'data-wiki': w.name + (w.heading ? `#${w.heading}` : ''),
-    title: `${w.name || '이 문서'}${w.heading ? ` › ${w.heading}` : ''} — Ctrl+클릭으로 열기`,
+    title: t('{href} — Ctrl+클릭으로 열기', { href: `${w.name || t('이 문서')}${w.heading ? ` › ${w.heading}` : ''}` }),
   })))
 
 export const wikiLinks = Extension.create({

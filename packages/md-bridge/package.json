@@ -1,7 +1,7 @@
 {
   "name": "@md/md-bridge",
   "private": true,
-  "version": "1.16.6",
+  "version": "1.16.7",
   "type": "module",
   "main": "./src/index.js",
   "exports": {

@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react'
+import { t, useLang } from '@md/editor-tiptap'
 
 export const SIDE_DEFAULT = 280
 const MIN = 160
@@ -13,6 +14,7 @@ const MAX = 720
  * 브라우저가 손가락 움직임을 스크롤로 가져가지 않게 한다 (app.css)
  */
 export default function SideSplit({ onChange }) {
+  useLang()
   const start = useCallback((e) => {
     if (e.button > 0) return
     e.preventDefault()
@@ -34,6 +36,6 @@ export default function SideSplit({ onChange }) {
   return (
     <div className="side-split" onPointerDown={start}
          onDoubleClick={() => onChange(SIDE_DEFAULT)}
-         title="끌어서 트리 폭 조정 · 두 번 누르면 기본값" />
+         title={t('끌어서 트리 폭 조정 · 두 번 누르면 기본값')} />
   )
 }

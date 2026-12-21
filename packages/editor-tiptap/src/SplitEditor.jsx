@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, us
 import TiptapEditor from './Editor.jsx'
 import DiffView from './DiffView.jsx'
 import FindBar from './FindBar.jsx'
+import { t, useLang } from './i18n.js'
 
 /*
  * 앱이 쓰는 편집기. 세 모드(위지윅 · 원본 · 비교)와 창 나누기를 맡는다.
@@ -18,17 +19,18 @@ const MODES = [['rich-text', '위지윅'], ['source', '원본'], ['diff', '비�
 const keep = (e) => e.preventDefault()
 
 function ModeSwitch({ mode, onMode, split, onSplit, onFind }) {
+  useLang()
   return (
     <span className="tt-modes">
       {/* 찾기 — 폰·태블릿은 Ctrl+F 를 누를 수 없다 */}
       {mode !== 'diff' && (
-        <button type="button" className="find-btn" title="본문에서 찾기 (Ctrl+F)" onMouseDown={keep} onClick={onFind}>🔍</button>
+        <button type="button" className="find-btn" title={t('본문에서 찾기 (Ctrl+F)')} onMouseDown={keep} onClick={onFind}>🔍</button>
       )}
       {MODES.map(([m, label]) => (
-        <button key={m} type="button" className={mode === m ? 'on' : ''} onMouseDown={keep} onClick={() => onMode(m)}>{label}</button>
+        <button key={m} type="button" className={mode === m ? 'on' : ''} onMouseDown={keep} onClick={() => onMode(m)}>{t(label)}</button>
       ))}
       {mode === 'rich-text' && (
-        <button type="button" className={`split-btn${split ? ' on' : ''}`} title="창 나누기" onMouseDown={keep} onClick={onSplit}>⬒</button>
+        <button type="button" className={`split-btn${split ? ' on' : ''}`} title={t('창 나누기')} onMouseDown={keep} onClick={onSplit}>⬒</button>
       )}
     </span>
   )
@@ -165,7 +167,7 @@ export default function SplitEditor({ markdown, ctxRef, wide, viewMode = 'rich-t
           )
           : (
             <div className={wrap + ' source'}>
-              <DiffView mine={text} theirs={markdown} leftLabel="지금 편집" rightLabel="열었을 때" maxRows={0} tall />
+              <DiffView mine={text} theirs={markdown} leftLabel={t('지금 편집')} rightLabel={t('열었을 때')} maxRows={0} tall />
             </div>
           )}
       </div>

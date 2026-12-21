@@ -1,8 +1,9 @@
 /** 노트를 바깥으로 내보내는 것들 — 다른 앱으로 열기, 경로를 클립보드에. */
 
+import { t } from '@md/editor-tiptap'
 import { invoke, isTauri } from './core.js'
 
-const demo = () => Promise.reject(new Error('브라우저 데모 모드에서는 할 수 없습니다.'))
+const demo = () => Promise.reject(new Error(t('브라우저 데모 모드에서는 할 수 없습니다.')))
 
 /** 문서를 MDNotePad+ 단순 모드 새 창으로 (open_with.rs) */
 export const openSimple = (path) => (isTauri ? invoke('open_simple', { path }) : demo())
@@ -30,5 +31,5 @@ export async function copyText(text) {
   ta.select()
   const ok = document.execCommand('copy')
   ta.remove()
-  if (!ok) throw new Error('클립보드에 넣지 못했습니다.')
+  if (!ok) throw new Error(t('클립보드에 넣지 못했습니다.'))
 }

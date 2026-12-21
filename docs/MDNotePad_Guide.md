@@ -187,7 +187,7 @@ QR 에는 비밀번호가 들어 있습니다 — 읽은 뒤 바로 닫고 다�
 
 | 무엇 | 어디 |
 |---|---|
-| 설정 · 저장소 목록 | 실행 파일 옆 `MDTiptap.ini` (`--home` 으로 바꿀 수 있음) |
+| 설정 · 저장소 목록 | 실행 파일 옆 `MDNotePad+.ini` (`--home` 으로 바꿀 수 있음. 예전 이름 `MDTiptap.ini` 는 처음 뜰 때 새 이름으로 바뀜) |
 | 멎었을 때의 기록 | 실행 파일 옆 숨김 폴더 `.mdlog` (2주 뒤 자동 삭제) |
 | 검색 색인 | `%LOCALAPPDATA%\MdWorkspace\search-index.sqlite` |
 | 원격 비밀번호 | Windows 자격 증명 관리자 (휴대폰은 앱 데이터 폴더) |

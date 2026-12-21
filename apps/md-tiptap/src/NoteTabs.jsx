@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { t, useLang } from '@md/editor-tiptap'
 import { RecentMenu } from './core.js'
 import { baseName } from './repos.js'
 
@@ -14,6 +15,7 @@ import { baseName } from './repos.js'
 export default function NoteTabs({
   tabs, activeId, onSelect, onClose, recent, onPickRecent, onClearRecent,
 }) {
+  useLang()
   const recentBtn = useRef(null)
   const [recentAt, setRecentAt] = useState(null)
   const toggleRecent = () => setRecentAt((v) => {
@@ -25,25 +27,25 @@ export default function NoteTabs({
   return (
     <div className="notetabs">
       <div className="notetab-strip">
-        {tabs.length === 0 && <div className="notetab-empty">왼쪽 트리에서 문서를 고르세요 · Ctrl+O 로 아무 파일이나 · Ctrl+N 새 문서</div>}
-        {tabs.map((t) => (
+        {tabs.length === 0 && <div className="notetab-empty">{t('왼쪽 트리에서 문서를 고르세요 · Ctrl+O 로 아무 파일이나 · Ctrl+N 새 문서')}</div>}
+        {tabs.map((tab) => (
           <div
-            key={t.id}
-            className={'notetab' + (t.id === activeId ? ' on' : '')}
-            onClick={() => onSelect(t.id)}
-            onAuxClick={(e) => { if (e.button === 1) onClose(t.id) }}
-            title={t.path}
+            key={tab.id}
+            className={'notetab' + (tab.id === activeId ? ' on' : '')}
+            onClick={() => onSelect(tab.id)}
+            onAuxClick={(e) => { if (e.button === 1) onClose(tab.id) }}
+            title={tab.path}
           >
-            <span className="notetab-name">{baseName(t.path) || "새 문서"}</span>
-            {t.dirty && <span className="notetab-dot">●</span>}
+            <span className="notetab-name">{baseName(tab.path) || t('새 문서')}</span>
+            {tab.dirty && <span className="notetab-dot">●</span>}
             <span className="notetab-x"
-                  onClick={(e) => { e.stopPropagation(); onClose(t.id) }}>×</span>
+                  onClick={(e) => { e.stopPropagation(); onClose(tab.id) }}>×</span>
           </div>
         ))}
       </div>
 
       <button ref={recentBtn} className={'notetab-recent' + (recentAt ? ' on' : '')}
-              onClick={toggleRecent} title="최근 문서">🕘</button>
+              onClick={toggleRecent} title={t('최근 문서')}>🕘</button>
 
       {recentAt && (
         <RecentMenu at={recentAt} items={recent ?? []}

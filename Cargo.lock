@@ -2098,7 +2098,7 @@ dependencies = [
 
 [[package]]
 name = "md-core"
-version = "1.16.6"
+version = "1.16.7"
 dependencies = [
  "base64 0.22.1",
  "keyring",
@@ -2114,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "md-editor"
-version = "1.16.6"
+version = "1.16.7"
 dependencies = [
  "md-core",
  "serde",
@@ -2126,7 +2126,7 @@ dependencies = [
 
 [[package]]
 name = "md-sync-note"
-version = "1.16.6"
+version = "1.16.7"
 dependencies = [
  "md-core",
  "serde",
@@ -2138,7 +2138,7 @@ dependencies = [
 
 [[package]]
 name = "md-tiptap"
-version = "1.16.6"
+version = "1.16.7"
 dependencies = [
  "md-core",
  "qrcode",

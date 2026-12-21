@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { t, useLang } from './i18n.js'
 
 /*
  * 글자색 · 배경색. 파일에는 `<span style="color:…">` 로 나간다 (MDXEditor 때와 같은 모양 —
@@ -20,6 +21,7 @@ const PALETTE = {
 const keep = (e) => e.preventDefault()
 
 export default function ColorButton({ editor, kind }) {
+  useLang()
   const [open, setOpen] = useState(false)
   const [last, setLast] = useState(PALETTE[kind][0][0])
   const ref = useRef(null)
@@ -44,18 +46,18 @@ export default function ColorButton({ editor, kind }) {
 
   return (
     <span className="tt-color" ref={ref}>
-      <button type="button" title={isText ? '글자색' : '배경색'} aria-label={isText ? '글자색' : '배경색'}
+      <button type="button" title={isText ? t('글자색') : t('배경색')} aria-label={isText ? t('글자색') : t('배경색')}
         onMouseDown={keep} onClick={() => apply(last)}>
         <span className="glyph">{isText ? 'A' : '▇'}</span>
         <i style={{ background: last }} />
       </button>
-      <button type="button" className="drop" title="색 고르기" onMouseDown={keep} onClick={() => setOpen((v) => !v)}>▾</button>
+      <button type="button" className="drop" title={t('색 고르기')} onMouseDown={keep} onClick={() => setOpen((v) => !v)}>▾</button>
       {open && (
         <div className="tt-color-pop" onMouseDown={keep}>
           {PALETTE[kind].map(([c, name]) => (
-            <button key={c} type="button" title={name} style={{ background: c }} onClick={() => apply(c)} />
+            <button key={c} type="button" title={t(name)} style={{ background: c }} onClick={() => apply(c)} />
           ))}
-          <button type="button" className="none" title="색 지우기" onClick={() => apply(null)}>✕</button>
+          <button type="button" className="none" title={t('색 지우기')} onClick={() => apply(null)}>✕</button>
         </div>
       )}
     </span>

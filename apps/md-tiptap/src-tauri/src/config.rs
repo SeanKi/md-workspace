@@ -1,4 +1,4 @@
-//! 환경 정보를 **실행 파일 옆 `MDTiptap.ini`** 에 둔다. (md-sync-note/config.rs 에서 가져왔다)
+//! 환경 정보를 **실행 파일 옆 `MDNotePad+.ini`** 에 둔다 (예전 이름 `MDTiptap.ini` 는 처음 뜰 때 바꾼다). (md-sync-note/config.rs 에서 가져왔다)
 //!
 //! 폰에서는 실행 파일 자리에 쓸 수 없다. 앱 데이터 폴더를 `set_dir` 로 받아 거기에 둔다.
 //!
@@ -23,7 +23,9 @@ use std::path::PathBuf;
 
 pub type Ini = BTreeMap<String, BTreeMap<String, String>>;
 
-const FILE: &str = "MDTiptap.ini";
+const FILE: &str = "MDNotePad+.ini";
+/// 1.16.6 까지의 이름. 이것만 있으면 새 이름으로 바꿔 쓴다
+const OLD_FILE: &str = "MDTiptap.ini";
 
 static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
@@ -34,12 +36,32 @@ pub fn set_dir(dir: PathBuf) {
 }
 
 fn path_of() -> Result<PathBuf, String> {
-    if let Some(dir) = DIR.get() {
-        return Ok(dir.join(FILE));
+    let dir = match DIR.get() {
+        Some(d) => d.clone(),
+        None => {
+            let exe = std::env::current_exe().map_err(|e| format!("실행 파일 자리를 알 수 없습니다: {e}"))?;
+            exe.parent().ok_or("실행 파일의 상위 폴더가 없습니다")?.to_path_buf()
+        }
+    };
+    Ok(migrate(&dir))
+}
+
+/// 옛 이름(`MDTiptap.ini`)만 있으면 새 이름으로 바꾼다. 바꾸지 못하면(읽기 전용 폴더 · 다른 창이 쥐고 있음)
+/// 옛 파일을 그대로 쓴다 — 설정을 잃는 것보다 낫다
+fn migrate(dir: &std::path::Path) -> PathBuf {
+    let new = dir.join(FILE);
+    if new.exists() {
+        return new;
     }
-    let exe = std::env::current_exe().map_err(|e| format!("실행 파일 자리를 알 수 없습니다: {e}"))?;
-    let dir = exe.parent().ok_or("실행 파일의 상위 폴더가 없습니다")?;
-    Ok(dir.join(FILE))
+    let old = dir.join(OLD_FILE);
+    if !old.exists() {
+        return new;
+    }
+    match std::fs::rename(&old, &new) {
+        Ok(()) => new,
+        Err(_) if new.exists() => new, // 다른 창이 먼저 바꿨다
+        Err(_) => old,
+    }
 }
 
 /// 사람이 손으로 고친 파일도 받아들인다 — 주석(`;` `#`), 빈 줄, 낯선 줄은 넘긴다.
@@ -143,5 +165,25 @@ mod tests {
     fn 없는_파일은_빈_것이지_오류가_아니다() {
         // 실제 파일이 없을 때의 동작. 있으면 그대로 읽히므로 둘 다 오류가 아니어야 한다
         assert!(config_load().is_ok());
+    }
+
+    #[test]
+    fn 옛_이름만_있으면_새_이름으로_바꾼다() {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("mdini-{n}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(migrate(&dir), dir.join(FILE), "둘 다 없으면 새 이름");
+        std::fs::write(dir.join(OLD_FILE), "[settings]
+x = 1
+").unwrap();
+        assert_eq!(migrate(&dir), dir.join(FILE));
+        assert!(!dir.join(OLD_FILE).exists(), "옛 파일은 옮겨졌다");
+        assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), "[settings]
+x = 1
+");
+        std::fs::write(dir.join(OLD_FILE), "old").unwrap();
+        assert_eq!(migrate(&dir), dir.join(FILE), "새 것이 있으면 옛 것은 건드리지 않는다");
+        assert_eq!(std::fs::read_to_string(dir.join(OLD_FILE)).unwrap(), "old");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

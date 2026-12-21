@@ -6,6 +6,7 @@
  */
 
 import { diffLines } from 'diff'
+import { t as tr } from './i18n.js'
 
 export const CONTEXT = 2   // 바뀐 줄 앞뒤로 남길 줄 수
 
@@ -45,7 +46,7 @@ export function buildRows(mine, theirs) {
 
       head.forEach((t) => rows.push({ kind: 'same', left: t, right: t, ln: ln++, rn: rn++ }))
       if (hidden > 0) {
-        rows.push({ kind: 'gap', text: `⋯ 같은 ${hidden}줄 생략` })
+        rows.push({ kind: 'gap', text: tr('⋯ 같은 {n}줄 생략', { n: hidden }) })
         ln += hidden
         rn += hidden
       }

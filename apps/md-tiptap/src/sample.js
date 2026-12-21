@@ -52,3 +52,61 @@ A <- B, p<0.05, \`<br>\` 가 든 문서도 그대로 열린다. [[위키링크]]
 [ref]: https://example.com
 [^1]: 각주 내용
 `
+
+// 영어 화면에서 보여 줄 같은 견본 — 내용은 위와 같고 글만 영어다
+export const SAMPLE_EN = `# Tiptap preview
+
+This sample shows **what works once MDXEditor is replaced with Tiptap (ProseMirror)**.
+Try typing *quickly*, and check ~~strikethrough~~, \`inline code\`, <u>underline</u>, <span style="color:#e11d48">text color</span>,
+and <span style="background-color:#fef08a">highlight</span>.
+
+## Lists
+
+- Bulleted list
+  - Indented item
+- [ ] To do
+- [x] Done
+
+1. Numbered list
+2. Second item
+
+> **Bold text** inside a quote
+
+## Table
+
+| Name | Description | Note |
+|:---|---|--:|
+| Line break in a cell | Shift+Enter makes<br />two lines | 100 |
+| Enter | Moves to the cell below | 200 |
+
+## Code
+
+\`\`\`js
+const hello = (name) => \`Hello, \${name}\`
+\`\`\`
+
+\`\`\`mermaid
+graph TD
+  A[Open] --> B{Edited?}
+  B -->|No| C[Save the original as is]
+  B -->|Yes| D[Rewrite only the edited blocks]
+\`\`\`
+
+## Made by other tools
+
+Documents containing A <- B, p<0.05 or \`<br>\` open as they are. [[Wiki links]] and snake_case_name are left alone too.
+
+<details>
+<summary>HTML blocks are shown as source</summary>
+
+Content
+</details>
+
+[Reference link][ref] and a footnote[^1].
+
+[ref]: https://example.com
+[^1]: Footnote text
+`
+
+/** 화면 언어에 맞는 견본 — 'en' 이면 영어, 아니면 한국어 */
+export const sampleFor = (lang) => (lang === 'en' ? SAMPLE_EN : SAMPLE)

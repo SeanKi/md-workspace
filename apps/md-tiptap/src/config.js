@@ -1,5 +1,5 @@
 /**
- * 환경 정보를 **실행 파일 옆 `MDTiptap.ini` (폰은 앱 데이터 폴더)** 에 담는다 (`config.rs`).
+ * 환경 정보를 **실행 파일 옆 `MDNotePad+.ini` (폰은 앱 데이터 폴더)** 에 담는다 (`config.rs`).
  *
  * 전에는 localStorage 에 있었다. WebView2 의 사용자 데이터 폴더 안에 숨어 있어서
  * 어디에 있는지 알 수 없고, 지우면 같이 날아가고, 다른 기기로 옮길 수도 없었다.
@@ -10,6 +10,7 @@
  * 브라우저 데모 모드에는 실행 파일이 없다. 그때만 localStorage 를 쓴다.
  */
 
+import { t } from '@md/editor-tiptap'
 import { invoke, isTauri } from './core.js'
 
 const LS_REPOS = 'md-tiptap-repos'
@@ -90,11 +91,11 @@ const readLocal = (defaults) => ({
 export async function loadConfig(defaults) {
   const empty = { settings: { ...defaults }, repos: [], recent: [] }
   if (!isTauri) {
-    try { return { ...readLocal(defaults), path: '(브라우저)', note: '' } } catch { /* 아래 */ }
-    return { ...empty, path: '(브라우저)', note: '' }
+    try { return { ...readLocal(defaults), path: t('(브라우저)'), note: '' } } catch { /* 아래 */ }
+    return { ...empty, path: t('(브라우저)'), note: '' }
   }
 
-  const path = await invoke('config_path').catch(() => 'MDTiptap.ini')
+  const path = await invoke('config_path').catch(() => 'MDNotePad+.ini')
   let data
   try {
     data = await invoke('config_load')
@@ -110,7 +111,7 @@ export async function loadConfig(defaults) {
     // 파일이 없을 때 한 번 — 합칠 것이 없으니 통째로 쓴다
     await invoke('config_save', { data: pack(old.settings, old.repos, old.recent) }).catch(() => {})
     remember(old.settings, old.recent)
-    return { ...old, path, note: moved ? `설정을 ${path} 로 옮겼습니다` : '' }
+    return { ...old, path, note: moved ? t('설정을 {path} 로 옮겼습니다', { path }) : '' }
   }
 
   const out = unpack(data, defaults)

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { SplitEditor, IMAGE_DIR } from '@md/editor-tiptap'
+import { SplitEditor, IMAGE_DIR, setLang, useLang, getLang, t } from '@md/editor-tiptap'
 import { invoke, isTauri, startDiag, useBusy, note, samePath, pushRecent, dropRecent, BIG_DOC_CHARS } from './core.js'
 import RepoTree from './RepoTree.jsx'
 import SearchPanel, { SEARCH_HEIGHT } from './SearchPanel.jsx'
@@ -9,8 +9,8 @@ import NoteTabs from './NoteTabs.jsx'
 import usePendingCommits from './usePendingCommits.js'
 import { baseName, repoOf } from './repos.js'
 import { loadConfig, saveConfig, onConfigError, flushConfig, setOwnsRepos } from './config.js'
-import { gitCommit, commitMessage } from './git.js'
-import { SAMPLE } from './sample.js'
+import { gitCommit, commitMessage, gitDetail } from './git.js'
+import { sampleFor } from './sample.js'
 import useExternalChanges from './useExternalChanges.js'
 import useNotepad, { pickOpenPaths, pickSavePath } from './useNotepad.js'
 import ReloadDialog from './ReloadDialog.jsx'
@@ -27,6 +27,8 @@ import PendingDialog from './sync/PendingDialog.jsx'
  */
 
 const DEFAULTS = {
+  // 화면 언어 — '' 이면 OS 언어 (한국어가 아니면 영어) · 'ko' · 'en'
+  lang: '',
   imageDir: IMAGE_DIR, autoSaveSec: 60, autoCommit: true, wideLayout: false,
   // 큰 그림은 넣을 때 줄인다 (images.js shrinkImage) — 'remote' 원격이 붙은 저장소만 · 'always' · 'never'.
   // 내 PC 폴더에서는 원본이 낫고, 동기화하면 22MB 사진이 기기마다 오가야 한다. imageMaxSide 는 긴 변 픽셀
@@ -49,6 +51,9 @@ let tabSeq = 0
 export default function App() {
   const [repos, setRepos] = useState([])
   const [settings, setSettings] = useState(DEFAULTS)
+  // 화면 언어 — 설정이 바뀌면 t() 를 쓰는 곳이 모두 다시 그려진다 (useLang)
+  useLang()
+  useEffect(() => { setLang(settings.lang) }, [settings.lang])
   const [recent, setRecent] = useState([])
   const [showSettings, setShowSettings] = useState(false)
   const [status, setStatus] = useState('')
@@ -126,14 +131,14 @@ export default function App() {
 
   useEffect(() => {
     const full = active
-      ? `${active.dirty ? '● ' : ''}${baseName(active.path) || "새 문서"} — MDNotePad+ v${__APP_VERSION__}`
+      ? `${active.dirty ? '● ' : ''}${baseName(active.path) || t('새 문서')} — MDNotePad+ v${__APP_VERSION__}`
       : `MDNotePad+ v${__APP_VERSION__}`
     document.title = full
     if (!isTauri) return
     import('@tauri-apps/api/window')
       .then(({ getCurrentWindow }) => getCurrentWindow().setTitle(full))
       .catch((e) => note(`창 제목 실패: ${e}`))
-  }, [active?.path, active?.dirty])
+  }, [active?.path, active?.dirty, settings.lang])
 
   /* ---------- 환경 설정 파일 ---------- */
 
@@ -166,16 +171,17 @@ export default function App() {
 
   const addRepo = useCallback(async () => {
     if (!isTauri) {
-      const demo = { id: `r${++seq}`, name: '데모 저장소', kind: 'local', path: '/demo' }
+      const demo = { id: `r${++seq}`, name: t('데모 저장소'), kind: 'local', path: '/demo' }
       setRepos((rs) => { const n = [...rs, demo]; save3(null, n, null); return n })
       return
     }
     let path
     if (IS_MOBILE) {
       // 폰은 앱 안에 저장소를 만든다 (lib.rs app_repo_dir). 기기 간 공유는 나중에 동기화가 맡는다
-      const name = window.prompt('새 저장소 이름', '노트')
+      // 기본값 '노트' 는 폴더 이름으로 만들어진다 — 번역하지 않는다
+      const name = window.prompt(t('새 저장소 이름'), '노트')
       if (!name) return
-      path = await invoke('app_repo_dir', { name }).catch((e) => { setStatus(`저장소를 만들 수 없습니다: ${e}`); return null })
+      path = await invoke('app_repo_dir', { name }).catch((e) => { setStatus(t('저장소를 만들 수 없습니다: {e}', { e })); return null })
     } else {
       const { open } = await import('@tauri-apps/plugin-dialog')
       const picked = await open({ directory: true, multiple: false })
@@ -231,10 +237,10 @@ export default function App() {
   // 편집기가 스키마에 맞지 않는 내용을 만나면 그 탭은 원본 모드로 연다
   const [failed, setFailed] = useState({})
   const onEditorError = useCallback(({ error }) => {
-    const t = activeRef.current
-    if (!t) return
-    setFailed((m) => (m[t.id] ? m : { ...m, [t.id]: true }))
-    setStatus(`위지윅으로 열 수 없어 원본 모드로 열었습니다 — ${String(error).slice(0, 120)}`)
+    const tab = activeRef.current
+    if (!tab) return
+    setFailed((m) => (m[tab.id] ? m : { ...m, [tab.id]: true }))
+    setStatus(t('위지윅으로 열 수 없어 원본 모드로 열었습니다 — {error}', { error: String(error).slice(0, 120) }))
   }, [])
 
   /** 트리·검색·문서 안의 링크가 모두 여기로 온다. 이미 열려 있으면 그 탭으로 간다 */
@@ -264,14 +270,14 @@ export default function App() {
       const repo = repoOf(cfgRef.current.work, path)
       const cloud = isTauri && repo?.remote && !(await invoke('stat_file', { path }))
       if (cloud) {
-        setStatus('원격에서 받는 중…')
+        setStatus(t('원격에서 받는 중…'))
         await syncRef.current?.fetch(repo, path)
       } else if (isTauri && repo?.remote) {
         // 받아 둔 문서 — 열자마자 그 문서만 맞춘다. 다른 기기가 고친 것이 있으면 탭이 곧 다시 읽는다
         setTimeout(() => syncRef.current?.opened(repo, path), 300)
       }
       const content = isTauri ? await invoke('read_file', { path })
-        : (path.endsWith('diary.md') ? SAMPLE : `# ${baseName(path)}\n\n데모 문서입니다.\n`)
+        : (path.endsWith('diary.md') ? sampleFor(getLang()) : `# ${baseName(path)}\n\n${t('데모 문서입니다.')}\n`)
 
       const ts0 = tabsRef.current
       let drop = null
@@ -280,22 +286,22 @@ export default function App() {
           .filter((x) => !x.dirty)
           .sort((a, b) => (usedAt.current.get(a.id) ?? 0) - (usedAt.current.get(b.id) ?? 0))[0] ?? null
         if (!drop) {
-          setStatus(`탭이 ${MAX_TABS}개이고 모두 고친 상태입니다 — 몇 개 저장하고 닫아 주세요`)
+          setStatus(t('탭이 {n}개이고 모두 고친 상태입니다 — 몇 개 저장하고 닫아 주세요', { n: MAX_TABS }))
           return
         }
         liveRef.current.delete(drop.id)
         usedAt.current.delete(drop.id)
       }
 
-      const t = { id: `n${++tabSeq}`, path, content, dirty: false }
-      setTabs((ts) => [...(drop ? ts.filter((x) => x.id !== drop.id) : ts), t])
-      setActiveId(t.id)
+      const tab = { id: `n${++tabSeq}`, path, content, dirty: false }
+      setTabs((ts) => [...(drop ? ts.filter((x) => x.id !== drop.id) : ts), tab])
+      setActiveId(tab.id)
       noteRecent(path, true)
-      setStatus(drop ? `탭이 ${MAX_TABS}개를 넘어 "${baseName(drop.path)}" 을(를) 닫았습니다` : '')
-      askReveal(t.id, reveal)
+      setStatus(drop ? t('탭이 {n}개를 넘어 "{name}" 을(를) 닫았습니다', { n: MAX_TABS, name: baseName(drop.path) }) : '')
+      askReveal(tab.id, reveal)
     } catch (e) {
       noteRecent(path, false)
-      setStatus(`열 수 없습니다: ${e}`)
+      setStatus(t('열 수 없습니다: {e}', { e }))
     }
   }, [noteRecent])
 
@@ -309,37 +315,37 @@ export default function App() {
     try {
       const r = await gitCommit(repo.path, commitMessage(path))
       if (r.committed) {
-        setStatus(`저장됨 · ${r.detail}`)
+        setStatus(t('저장됨 · {detail}', { detail: gitDetail(r.detail) }))
         setGitTick((n) => n + 1)
       }
     } catch (e) {
-      setStatus(`저장됨 · 커밋 실패: ${e}`)
+      setStatus(t('저장됨 · 커밋 실패: {e}', { e }))
     }
   }, [])
 
   /** 한 탭을 파일로 쓴다. 고친 것이 없으면 아무 일도 하지 않는다 */
-  const persist = useCallback(async (t) => {
-    if (!t?.path || !t.dirty) return
-    if (!isTauri) { setStatus('저장됨(데모)'); setTabs((ts) => ts.map((x) => (x.id === t.id ? { ...x, dirty: false } : x))); return }
+  const persist = useCallback(async (tab) => {
+    if (!tab?.path || !tab.dirty) return
+    if (!isTauri) { setStatus(t('저장됨(데모)')); setTabs((ts) => ts.map((x) => (x.id === tab.id ? { ...x, dirty: false } : x))); return }
     try {
       // 지운 그림을 알아내려고 쓰기 전의 글을 둔다 (imageTrash.js)
-      const before = await invoke('read_file', { path: t.path }).catch(() => null)
-      const after = liveOf(t)
-      await invoke('write_file', { path: t.path, contents: after })
-      setTabs((ts) => ts.map((x) => (x.id === t.id ? { ...x, dirty: false } : x)))
-      setStatus(`저장됨 ${new Date().toLocaleTimeString()}`)
-      const repo = repoOf(cfgRef.current.work, t.path)
+      const before = await invoke('read_file', { path: tab.path }).catch(() => null)
+      const after = liveOf(tab)
+      await invoke('write_file', { path: tab.path, contents: after })
+      setTabs((ts) => ts.map((x) => (x.id === tab.id ? { ...x, dirty: false } : x)))
+      setStatus(t('저장됨 {time}', { time: new Date().toLocaleTimeString() }))
+      const repo = repoOf(cfgRef.current.work, tab.path)
       if (before != null) {
-        const root = repo?.path ?? t.path.replace(/[\\/][^\\/]*$/, '')
+        const root = repo?.path ?? tab.path.replace(/[\\/][^\\/]*$/, '')
         // 커밋보다 먼저 — 그림이 옮겨진 것까지 한 커밋에 담긴다. 실패해도 저장은 된 것이다
-        await tidyImages({ docPath: t.path, before, after, imageDir: cfgRef.current.settings?.imageDir, root })
-          .then((n) => n && setStatus(`저장됨 · 안 쓰는 그림 ${n}개를 휴지통(.mdtrash)으로`))
+        await tidyImages({ docPath: tab.path, before, after, imageDir: cfgRef.current.settings?.imageDir, root })
+          .then((n) => n && setStatus(t('저장됨 · 안 쓰는 그림 {n}개를 휴지통(.mdtrash)으로', { n })))
           .catch((e) => note(`그림 정리 실패: ${e}`))
       }
-      await commit(t.path)
-      if (repo?.remote) syncRef.current?.saved(repo, t.path)
+      await commit(tab.path)
+      if (repo?.remote) syncRef.current?.saved(repo, tab.path)
     } catch (e) {
-      setStatus(`저장 실패: ${e}`)
+      setStatus(t('저장 실패: {e}', { e }))
     }
   }, [liveOf, commit])
 
@@ -357,11 +363,11 @@ export default function App() {
 
   /** 탭을 닫는다. 고친 것이 있으면 먼저 저장한다 — 묻지 않는다 (자동 저장이 기본인 앱) */
   const closeTab = useCallback(async (id) => {
-    const t = tabsRef.current.find((x) => x.id === id)
-    if (!t) return
+    const tab = tabsRef.current.find((x) => x.id === id)
+    if (!tab) return
     // 새 문서는 저장할 자리가 없다 — 이것만은 묻는다
-    if (!t.path && t.dirty && !window.confirm('저장하지 않은 새 문서입니다. 버리고 닫을까요?')) return
-    if (t.dirty) await persist(t)
+    if (!tab.path && tab.dirty && !window.confirm(t('저장하지 않은 새 문서입니다. 버리고 닫을까요?'))) return
+    if (tab.dirty) await persist(tab)
     liveRef.current.delete(id)
     setFailed((m) => { if (!m[id]) return m; const n = { ...m }; delete n[id]; return n })
     setTabs((ts) => {
@@ -375,19 +381,19 @@ export default function App() {
   }, [persist])
 
   /** 다른 이름으로 저장. 새 문서(경로 없음)의 첫 저장도 여기로 온다 */
-  const saveAs = useCallback(async (t = activeRef.current) => {
-    if (!t || !isTauri) return null
-    const p = await pickSavePath(t.path)
+  const saveAs = useCallback(async (tab = activeRef.current) => {
+    if (!tab || !isTauri) return null
+    const p = await pickSavePath(tab.path)
     if (!p) return null
     try {
-      await invoke('write_file', { path: p, contents: liveOf(t) })
-      setTabs((ts) => ts.map((x) => (x.id === t.id ? { ...x, path: p, dirty: false } : x)))
+      await invoke('write_file', { path: p, contents: liveOf(tab) })
+      setTabs((ts) => ts.map((x) => (x.id === tab.id ? { ...x, path: p, dirty: false } : x)))
       noteRecent(p, true)
-      setStatus(`저장됨 — ${baseName(p)}`)
+      setStatus(t('저장됨 — {name}', { name: baseName(p) }))
       await commit(p)
       return p
     } catch (e) {
-      setStatus(`저장 실패: ${e}`)
+      setStatus(t('저장 실패: {e}', { e }))
       return null
     }
   }, [liveOf, noteRecent, commit])
@@ -432,7 +438,7 @@ export default function App() {
         const abs = `${repo.path.replace(/[\\/]+$/, '')}/${rel}`
         if (tabsRef.current.some((t) => t.path && samePath(t.path, abs))) await externalChanged(abs)
       }
-      if (r.conflicts) setStatus(`동기화 충돌 ${r.conflicts}곳 — 문서 안의 "⚠ 동기화 충돌" 인용을 확인하세요`)
+      if (r.conflicts) setStatus(t('동기화 충돌 {n}곳 — 문서 안의 "⚠ 동기화 충돌" 인용을 확인하세요', { n: r.conflicts }))
       const { settings: cfg } = cfgRef.current
       if (cfg.autoCommit && r.changedPaths.length) {
         const by = cfg.deviceName || '다른 기기'
@@ -449,7 +455,7 @@ export default function App() {
   const syncProgress = work.map((r) => sync.state[r.id]).find((st) => st?.busy)?.msg ?? ''
   const syncSummary = work.filter((r) => r.remote).map((r) => {
     const st = sync.state[r.id] ?? {}
-    return `${r.name}: ${st.error ? `실패 — ${st.error}` : st.busy ? st.msg || '맞추는 중…' : st.at ? `${st.msg} (${new Date(st.at).toLocaleTimeString()} · ${st.cost ?? ''})` : '아직'}`
+    return `${r.name}: ${st.error ? t('실패 — {e}', { e: st.error }) : st.busy ? st.msg || t('맞추는 중…') : st.at ? `${st.msg} (${new Date(st.at).toLocaleTimeString()} · ${st.cost ?? ''})` : t('아직')}`
   }).join('\n')
 
   /** 원격 연결 · 가져오기 대화상자의 [연결]/[가져오기] */
@@ -479,7 +485,7 @@ export default function App() {
       }
       setRepos(next)
       save3(null, next, null)
-      setStatus(added.length ? `${added.map((r) => r.name).join(', ')} — 원격 목록을 받는 중…` : '새로 가져올 저장소가 없습니다')
+      setStatus(added.length ? t('{name} — 원격 목록을 받는 중…', { name: added.map((r) => r.name).join(', ') }) : t('새로 가져올 저장소가 없습니다'))
       for (const r of added) sync.run(r).catch(() => {})
       return
     }
@@ -487,7 +493,7 @@ export default function App() {
       const next = cfgRef.current.repos.map((r) => (r.id === d.repo.id ? { ...r, remote, user } : r))
       setRepos(next)
       save3(null, next, null)
-      setStatus(`원격 연결 — 첫 동기화로 ${d.repo.name} 의 문서를 올립니다`)
+      setStatus(t('원격 연결 — 첫 동기화로 {name} 의 문서를 올립니다', { name: d.repo.name }))
       sync.run({ ...d.repo, remote, user }).catch(() => {})
       return
     }
@@ -495,12 +501,12 @@ export default function App() {
     let dir = path
     if (IS_MOBILE) dir = await invoke('app_repo_dir', { name })
     if (!dir) return
-    if (cfgRef.current.repos.some((r) => samePath(r.path, dir))) { setStatus('이미 등록된 폴더입니다'); return }
+    if (cfgRef.current.repos.some((r) => samePath(r.path, dir))) { setStatus(t('이미 등록된 폴더입니다')); return }
     const repo = { id: `r${++seq}-${Date.now()}`, name, kind: 'local', path: dir, remote, user }
     const next = [...cfgRef.current.repos, repo]
     setRepos(next)
     save3(null, next, null)
-    setStatus(`${name} — 원격 목록을 받는 중…`)
+    setStatus(t('{name} — 원격 목록을 받는 중…', { name }))
     sync.run(repo).catch(() => {})
   }
 
@@ -514,7 +520,7 @@ export default function App() {
     })
     setRepos(next)
     save3(null, next, null)
-    setStatus('원격을 해제했습니다 — 로컬 폴더는 그대로 남습니다')
+    setStatus(t('원격을 해제했습니다 — 로컬 폴더는 그대로 남습니다'))
   }
 
   ctxRef.current = {
@@ -546,7 +552,7 @@ export default function App() {
       const roots = [home, near, ...repos].filter((p, i, a) => p && a.findIndex((q) => q && samePath(q, p)) === i)
       const found = await invoke('find_note', { roots, near, name })
         .catch((e) => { note(`내부 링크 찾기 실패: ${e}`); return null })
-      if (!found) { setStatus(`"${name}" 을(를) 이 문서의 폴더와 저장소에서 찾지 못했습니다`); return }
+      if (!found) { setStatus(t('"{name}" 을(를) 이 문서의 폴더와 저장소에서 찾지 못했습니다', { name })); return }
       if (/\.(md|markdown|mdx|txt)$/i.test(found)) openDoc(found, heading ? { heading } : undefined)
       else invoke('open_external', { target: found }).catch((e) => setStatus(String(e)))
     },
@@ -576,7 +582,7 @@ export default function App() {
         next.push({ ...t, path: same ? to : to + t.path.slice(from.length) })
       }
       if (!touched) return ts
-      setStatus(to === null ? '열려 있던 문서가 삭제됐습니다' : '경로가 바뀌었습니다')
+      setStatus(to === null ? t('열려 있던 문서가 삭제됐습니다') : t('경로가 바뀌었습니다'))
       if (!next.some((t) => t.id === activeIdRef.current)) setActiveId(next[next.length - 1]?.id ?? null)
       return next
     })
@@ -630,9 +636,11 @@ export default function App() {
 
   const check = () => {
     const r = editorApi.current?.getStats?.()
-    if (!r) { setStatus('위지윅 화면에서 검사합니다'); return }
-    setStatus(`블록 ${r.total}개 — 원문 그대로 ${r.total - r.rewritten} · 새로 씀 ${r.rewritten} · 원문 조각 ${r.raw}` +
-      ` · 열 때와 바이트 동일: ${r.same ? '예' : '아니오'} · ${r.ms.toFixed(1)}ms`)
+    if (!r) { setStatus(t('위지윅 화면에서 검사합니다')); return }
+    setStatus(t('블록 {total}개 — 원문 그대로 {kept} · 새로 씀 {rewritten} · 원문 조각 {raw} · 열 때와 바이트 동일: {same} · {ms}ms', {
+      total: r.total, kept: r.total - r.rewritten, rewritten: r.rewritten, raw: r.raw,
+      same: r.same ? t('예') : t('아니오'), ms: r.ms.toFixed(1),
+    }))
   }
 
   /* ---------- 렌더 ---------- */
@@ -650,17 +658,17 @@ export default function App() {
       {simple === false && (<>
       <aside className="sidebar" style={{ width: settings.sideWidth ?? SIDE_DEFAULT }}>
         <div className="side-head">
-          <span>저장소</span>
+          <span>{t('저장소')}</span>
           <span className="spacer" />
-          <button onClick={addRepo} title="폴더 추가">+ 추가</button>
-          <button onClick={() => setRemoteDlg({ mode: 'clone' })} title="원격(WebDAV)에서 가져오기 — git clone 처럼">☁ 가져오기</button>
+          <button onClick={addRepo} title={t('폴더 추가')}>{t('+ 추가')}</button>
+          <button onClick={() => setRemoteDlg({ mode: 'clone' })} title={t('원격(WebDAV)에서 가져오기 — git clone 처럼')}>{t('☁ 가져오기')}</button>
         </div>
         <SearchPanel repos={repos} activePath={activePath} onOpen={openFromSide}
                      height={Number(settings.searchHeight) || SEARCH_HEIGHT}
                      onHeight={(h) => update({ searchHeight: h })} />
         <div className="side-body">
           {repos.length === 0
-            ? <div className="empty">아직 저장소가 없습니다.<br />“+ 추가”로 폴더를 등록하세요.</div>
+            ? <div className="empty">{t('아직 저장소가 없습니다.')}<br />{t('“+ 추가”로 폴더를 등록하세요.')}</div>
             : repos.map((r, i) => (
                 <RepoTree key={r.id} repo={r} activePath={activePath} gitTick={gitTick}
                           onOpen={openFromSide} onRemove={removeRepo}
@@ -686,31 +694,31 @@ export default function App() {
                   onClearRecent={() => { setRecent([]); save3(null, null, []) }} />
 
         <div className="titlebar">
-          {simple === false && <button className="side-toggle" onClick={() => setSideOpen((v) => !v)} title="저장소">☰</button>}
+          {simple === false && <button className="side-toggle" onClick={() => setSideOpen((v) => !v)} title={t('저장소')}>☰</button>}
           {/* 경로는 골라서 복사할 수 있다. 두 번 누르면 통째로 골라진다 */}
-          <span className="path selectable" title={activePath ? `${activePath}\n두 번 눌러 고르고 Ctrl+C 로 복사` : ''}
+          <span className="path selectable" title={activePath ? `${activePath}\n${t('두 번 눌러 고르고 Ctrl+C 로 복사')}` : ''}
                 onDoubleClick={(e) => { const r = document.createRange(); r.selectNodeContents(e.currentTarget); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r) }}>
             {activePath ?? ''}
           </span>
           <span className="spacer" />
           <span className="status">{busy || status}</span>
-          <button className="check-btn" onClick={check} title="몇 블록이 원문 그대로 저장되는지">검사</button>
+          <button className="check-btn" onClick={check} title={t('몇 블록이 원문 그대로 저장되는지')}>{t('검사')}</button>
           {/* 본문 폭 — 인쇄물처럼 가운데 고정 폭 ↔ 창 전체 폭. 설정에 남는다 */}
-          <button className={`wide-btn${settings.wideLayout ? ' on' : ''}`} title="본문 폭 바꾸기"
+          <button className={`wide-btn${settings.wideLayout ? ' on' : ''}`} title={t('본문 폭 바꾸기')}
                   onClick={() => update({ wideLayout: !settings.wideLayout })}>
-            {settings.wideLayout ? '전체 폭' : '고정 폭'}
+            {settings.wideLayout ? t('전체 폭') : t('고정 폭')}
           </button>
-          <button className="desk-only" onClick={newDoc} title="새 문서 (Ctrl+N)">새로</button>
-          <button className="desk-only" onClick={openAny} title="아무 파일이나 열기 (Ctrl+O)">열기</button>
+          <button className="desk-only" onClick={newDoc} title={t('새 문서 (Ctrl+N)')}>{t('새로')}</button>
+          <button className="desk-only" onClick={openAny} title={t('아무 파일이나 열기 (Ctrl+O)')}>{t('열기')}</button>
           {/* 원격이 붙은 저장소가 있을 때만 — 누르면 전체 점검 (useSync.js) */}
           {/* 도는 중에도 켜 둔다 — 꺼 두면 "안 되는 단추" 로 보인다. 도는 중에 누르면 지금 것이 끝난 뒤 한 번 더 */}
           {simple === false && <button className={`sync-btn${syncBusy ? ' busy' : ''}`} disabled={!hasRemote}
-                  onClick={() => { if (syncBusy) setStatus('동기화 중입니다 — 끝나면 전체 점검을 한 번 더 합니다'); sync.syncAll(true) }}
-                  title={hasRemote ? `동기화 — 전체 점검\n${syncSummary}` : '원격(WebDAV)이 붙은 저장소가 없습니다'}>
-            <span className="sync-ico">⟳</span> {syncBusy ? (syncProgress || '동기화 중') : '동기화'}
+                  onClick={() => { if (syncBusy) setStatus(t('동기화 중입니다 — 끝나면 전체 점검을 한 번 더 합니다')); sync.syncAll(true) }}
+                  title={hasRemote ? `${t('동기화 — 전체 점검')}\n${syncSummary}` : t('원격(WebDAV)이 붙은 저장소가 없습니다')}>
+            <span className="sync-ico">⟳</span> {syncBusy ? (syncProgress || t('동기화 중')) : t('동기화')}
           </button>}
-          <button onClick={saveNow} title="Ctrl+S · 다른 이름은 Ctrl+Shift+S">저장</button>
-          <button onClick={() => setShowSettings((v) => !v)} title="설정">⚙</button>
+          <button onClick={saveNow} title={t('Ctrl+S · 다른 이름은 Ctrl+Shift+S')}>{t('저장')}</button>
+          <button onClick={() => setShowSettings((v) => !v)} title={t('설정')}>⚙</button>
         </div>
 
         {showSettings && (
@@ -733,7 +741,7 @@ export default function App() {
                          reveal={revealReq?.id === active.id ? revealReq : null} />
           : (
             <div className={'editor-wrap' + (settings.wideLayout ? ' wide' : '')}>
-              <div className="placeholder">왼쪽 트리에서 문서를 선택하면 여기에 열립니다.</div>
+              <div className="placeholder">{t('왼쪽 트리에서 문서를 선택하면 여기에 열립니다.')}</div>
             </div>
           )}
       </main>
@@ -746,7 +754,7 @@ export default function App() {
                          const repo = pendingDlg
                          for (const [mode, rels] of Object.entries(by)) await sync.choose(repo, rels, mode)
                          setPendingDlg(null)
-                         setStatus('고른 방향으로 맞추는 중…')
+                         setStatus(t('고른 방향으로 맞추는 중…'))
                          await sync.run(repo).catch(() => {})
                        }} />
       )}

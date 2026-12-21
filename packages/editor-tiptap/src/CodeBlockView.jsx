@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { NodeViewWrapper, NodeViewContent } from '@tiptap/react'
 import mermaid from 'mermaid'
+import { t, useLang } from './i18n.js'
 
 /*
  * 코드블록 노드 뷰. 글자는 ProseMirror 가 그대로 편집하고(NodeViewContent),
@@ -50,6 +51,7 @@ export const codeBlockViewOptions = {
 }
 
 function MermaidPreview({ code }) {
+  useLang()
   const [svg, setSvg] = useState('')
   const [error, setError] = useState(null)
   const id = useRef(`mmd-${++seq}`)
@@ -72,11 +74,12 @@ function MermaidPreview({ code }) {
   // 그림이 새로 그려졌다 — 찾기가 그 안의 글자를 다시 칠하게 알린다 (find.js)
   useEffect(() => { if (svg) window.dispatchEvent(new Event('md-mermaid-rendered')) }, [svg])
   if (error) return <pre className="mermaid-error">{error}</pre>
-  if (!svg) return <div className="mermaid-empty">다이어그램 소스를 입력하세요</div>
+  if (!svg) return <div className="mermaid-empty">{t('다이어그램 소스를 입력하세요')}</div>
   return <div className="mermaid-view" dangerouslySetInnerHTML={{ __html: svg }} />
 }
 
 export default function CodeBlockView({ node, updateAttributes }) {
+  useLang()
   const lang = node.attrs.language ?? ''
   const isMermaid = lang === 'mermaid'
   // 그림이 있으면 소스는 접어 둔다. 비어 있으면 처음부터 연다
@@ -86,12 +89,12 @@ export default function CodeBlockView({ node, updateAttributes }) {
     <NodeViewWrapper className={`md-code ${isMermaid ? 'is-mermaid' : ''}`}>
       <div className="md-code-head" contentEditable={false}>
         <select value={LANGS.includes(lang) ? lang : '*'} onChange={(e) => updateAttributes({ language: e.target.value || null })}>
-          {LANGS.map((l) => <option key={l} value={l}>{l || '(언어 없음)'}</option>)}
+          {LANGS.map((l) => <option key={l} value={l}>{l || t('(언어 없음)')}</option>)}
           {!LANGS.includes(lang) && <option value="*">{lang}</option>}
         </select>
         {isMermaid && (
           <button type="button" onClick={() => setShowSource((v) => !v)}>
-            {showSource ? '소스 숨기기' : '소스 편집'}
+            {showSource ? t('소스 숨기기') : t('소스 편집')}
           </button>
         )}
       </div>

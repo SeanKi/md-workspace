@@ -1,7 +1,7 @@
 {
   "name": "md-workspace",
   "private": true,
-  "version": "1.16.6",
+  "version": "1.16.7",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
     "editor": "npm run start -w md-editor",

@@ -75,7 +75,7 @@ fn find_note(roots: Vec<String>, near: Option<String>, name: String) -> Option<S
 pub fn run() {
     // 설치 스크립트에서 창 없이 파일 연결만 등록/해제할 수 있게 한다
     if let Some(cmd) = cli::early_exit_command() {
-        let r = if cmd == "register" { win_assoc::assoc_register() } else { win_assoc::assoc_unregister() };
+        let r = if cmd == "register" { win_assoc::assoc_register(None) } else { win_assoc::assoc_unregister() };
         match r {
             Ok(m) => println!("{m}"),
             Err(e) => {

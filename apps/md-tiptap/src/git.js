@@ -1,3 +1,4 @@
+import { t } from '@md/editor-tiptap'
 import { invoke, isTauri } from './core.js'
 import { baseName } from './repos.js'
 import { dirOf } from './fileOps.js'
@@ -43,6 +44,32 @@ export function opMessage(kind, from, to) {
   if (kind === 'move') return `옮기기: ${name} (${baseName(dirOf(from))} → ${baseName(dirOf(to))})`
   if (kind === 'delete') return `삭제: ${name}`
   return `변경: ${name}`
+}
+
+/**
+ * 트리 조작을 상태 줄에 알리는 말. 커밋 메시지(opMessage)는 이력에 남으니 한국어 그대로 두고,
+ * 화면에 보이는 이쪽만 화면 언어로 옮긴다.
+ */
+export function opStatus(kind, from, to) {
+  const name = baseName(from)
+  if (kind === 'rename') return t('이름 바꾸기: {name} → {to}', { name, to: baseName(to) })
+  if (kind === 'move') return t('옮기기: {name} ({from} → {to})', { name, from: baseName(dirOf(from)), to: baseName(dirOf(to)) })
+  if (kind === 'delete') return t('삭제: {name}', { name })
+  return t('변경: {name}', { name })
+}
+
+/**
+ * Rust(git.rs)가 돌려주는 결과 글자를 화면 언어로. Rust 는 한국어로만 말하므로 아는 모양만
+ * 옮기고, 모르는 것(git 의 오류 등)은 그대로 둔다.
+ */
+export function gitDetail(s) {
+  const d = String(s ?? '')
+  if (d === '변경 없음') return t('변경 없음')
+  let m = /^커밋 (\S+)$/.exec(d)
+  if (m) return t('커밋 {hash}', { hash: m[1] })
+  m = /^git 저장소를 만들었습니다\.\s*([\s\S]*)$/.exec(d)
+  if (m) return t('git 저장소를 만들었습니다. {out}', { out: m[1] })
+  return d
 }
 
 /** 여러 건이면 첫 줄에 요약하고 본문에 모두 적는다 */

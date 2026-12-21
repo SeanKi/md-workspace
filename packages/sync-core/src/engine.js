@@ -1,5 +1,6 @@
 import { hash, toChunks, joinBlocks, assignIds, prevSets } from './blocks.js'
 import { merge3, firstContact } from './merge.js'
+import { ko } from './fmt.js'
 
 /*
  * 저장소 하나를 원격과 맞춘다 — git 의 pull + push 를 한 번에.
@@ -155,7 +156,7 @@ export async function markDeleted({ root, fs }, rels) {
  * @returns {{ pulled, pushed, created, deleted, conflicts, changedPaths, catalog }}
  *          catalog = [{ path, cached }] — 원격에 살아 있는 문서 전부 (트리가 ☁ 를 그린다)
  */
-export async function syncRepo({ root, store, dav, fs, device, deviceName = device, author = deviceName, want = [], only = null, full = false, contact = 'ask', progress = () => {}, concurrency = 4 }) {
+export async function syncRepo({ root, store, dav, fs, device, deviceName = device, author = deviceName, want = [], only = null, full = false, contact = 'ask', progress = () => {}, concurrency = 4, t = ko }) {
   store = store ?? dav
   const ctx = { root, store, fs, me: device, deviceName, author, abs: (rel) => `${root}/${rel}`, mine: `.mdsync/devices/${device}`, contact }
   const stat = { pulled: 0, pushed: 0, created: 0, deleted: 0, conflicts: 0, changedPaths: [], catalog: [], assetsUp: 0, assetsDeleted: 0, failed: [], pending: [] }
@@ -173,7 +174,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
 
   // 빠른 길 — 원격 도장이 지난번 그대로고 로컬도 그대로면 볼 것이 없다.
   // 전체 점검 · 문서 받기(want) 는 늘 제대로 본다
-  progress('원격 확인')
+  progress(t('원격 확인'))
   const stampAtStart = await store.get(STAMP).catch(() => null)
   if (!full && !want.length && stampAtStart != null && stampAtStart === repoState.stamp && repoState.catalog
       && !Object.keys(repoState.choice).length   // 방향을 골랐으면 제대로 본다 — 고른 대로 해야 한다
@@ -182,7 +183,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
     stat.catalog = repoState.catalog.map((c) => ({ path: c.path, cached: cached.has(docKey(c.path)) }))
     stat.pending = repoState.pending.map((p) => p.rel)
     stat.fast = true
-    progress('끝')
+    progress(t('끝'))
     return stat
   }
 
@@ -190,12 +191,31 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
   const others = (await store.list('.mdsync/devices')).filter((e) => e.isDir && e.name !== device).map((e) => e.name)
   const indexes = {}
   await pool(others, concurrency, async (d) => {
-    const t = await store.get(`.mdsync/devices/${d}/index.json`)
-    if (t) { try { indexes[d] = JSON.parse(t) } catch { /* 쓰는 중이던 것 — 다음 번에 */ } }
+    const txt = await store.get(`.mdsync/devices/${d}/index.json`)
+    if (txt) { try { indexes[d] = JSON.parse(txt) } catch { /* 쓰는 중이던 것 — 다음 번에 */ } }
   })
-  const myIndex = JSON.parse((await store.get(`${ctx.mine}/index.json`)) ?? 'null') ?? { docs: {} }
+  let indexChanged = false
+  const myText = await store.get(`${ctx.mine}/index.json`)
+  let myIndex = null
+  try { myIndex = myText ? JSON.parse(myText) : null } catch { /* 아래서 다시 짓는다 */ }
+  // 내 목록이 깨졌다(올리다 끊겨 0바이트로 남은 것을 봤다) — 예전에는 여기서 "Unexpected end of JSON input" 으로
+  // 저장소 동기화가 통째로 멈춰, 열흘 넘게 아무것도 오가지 않았다. 문서마다 올려 둔 머리(docs/<키>.json)가
+  // 목록의 내용 그대로이므로 거기서 다시 짓는다
+  if (!myIndex?.docs && myText != null) {
+    myIndex = { docs: {} }
+    const heads = (await store.list(`${ctx.mine}/docs`)).filter((e) => !e.isDir && e.name.endsWith('.json'))
+    await pool(heads, concurrency, async (e) => {
+      let h = null
+      try { h = JSON.parse((await store.get(`${ctx.mine}/docs/${e.name}`)) || 'null') } catch { /* 이것도 깨졌으면 다음에 새 판으로 */ }
+      if (h?.rev == null) return
+      myIndex.docs[e.name.slice(0, -5)] = h.deleted ? { rev: h.rev, path: h.path, seen: h.seen ?? {}, deleted: true } : { rev: h.rev, path: h.path, seen: h.seen ?? {} }
+    })
+    indexChanged = true
+    stat.failed.push(t('이 기기의 원격 목록이 깨져 있어 문서 {n}개로 다시 지었습니다', { n: Object.keys(myIndex.docs).length }))
+  }
+  myIndex ??= { docs: {} }
 
-  progress('캐시 확인')
+  progress(t('캐시 확인'))
   const local = new Map((await listDocs()).map((f) => [docKey(f.rel), f]))
   const wanted = new Set(want.map(docKey))
   const onlySet = only ? new Set(only.map(docKey)) : null
@@ -212,11 +232,10 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
     if (massGone) delete repoState.files[p]
     else repoState.del[docKey(p)] = p
   }
-  if (massGone) stat.failed.push(`문서 ${vanished.length}개가 한꺼번에 사라져 지운 것으로 치지 않았습니다 — 폴더를 옮겼다면 되돌리고, 정말 지웠다면 트리에서 지우세요`)
+  if (massGone) stat.failed.push(t('문서 {n}개가 한꺼번에 사라져 지운 것으로 치지 않았습니다 — 폴더를 옮겼다면 되돌리고, 정말 지웠다면 트리에서 지우세요', { n: vanished.length }))
   // 맞출 문서: 캐시에 있는 것 · 받으려는 것 · 지운 것
   const keys = new Set([...local.keys(), ...wanted, ...Object.keys(repoState.del)])
 
-  let indexChanged = false
   const pendingNow = new Map()   // key → { rel, size, mtime } — 이번에 방향을 기다리게 된 문서
   const work = [...keys].filter((k) => !onlySet || onlySet.has(k) || wanted.has(k))
   let done = 0
@@ -249,7 +268,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
       const now = await fs.stat(ctx.abs(r.path))
       if (now) repoState.files[r.path] = { size: now.size, mtime: now.mtime, seen: r.seen }
     } else if (r.path) delete repoState.files[r.path]
-    if (++done % 25 === 0) progress(`문서 ${done}/${work.length}`)
+    if (++done % 25 === 0) progress(t('문서 {done}/{total}', { done, total: work.length }))
   })
 
   // 기다리는 목록 — 이번에 본 것은 새로, 이번에 안 본 것(only 등)은 지난 것을 그대로
@@ -276,7 +295,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
   // 저장 직후의 가벼운 동기화(only)에서도 한다 — 그림을 붙이고 저장했는데 그림만 다음 간격까지
   // 기다리면 다른 기기에서는 글만 오고 그림은 빈 칸이다 (목록 걷기는 Rust 라 빠르다)
   if (fs.listAssets) {
-    progress('그림 확인')
+    progress(t('그림 확인'))
     let assets = await listAssets()
 
     /*
@@ -289,7 +308,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
     const lost = Object.keys(repoState.assets).filter((rel) => !present.has(rel))
     if (tooMany(lost.length, Object.keys(repoState.assets).length)) {
       for (const rel of lost) delete repoState.assets[rel]
-      stat.failed.push(`첨부 ${lost.length}개가 한꺼번에 사라져 지운 것으로 치지 않았습니다`)
+      stat.failed.push(t('첨부 {n}개가 한꺼번에 사라져 지운 것으로 치지 않았습니다', { n: lost.length }))
     } else {
       for (const rel of lost) {
         try {
@@ -298,7 +317,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
           indexChanged = true
           delete repoState.assets[rel]
           stat.assetsDeleted++
-        } catch (e) { stat.failed.push(`${rel} 지우기: ${e?.message ?? e}`) }
+        } catch (e) { stat.failed.push(t('{rel} 지우기: {err}', { rel, err: e?.message ?? e })) }
       }
     }
     // 남이 지운 것 — 지운 뒤로 고치지 않은 내 사본은 치운다 (fs.remove 는 앱에서 휴지통으로)
@@ -334,7 +353,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
     // 하나가 실패해도 나머지는 올리고, 실패한 것은 적지 않았으니 다음 번에 그것만 다시 올린다
     let n = 0
     await pool(todo, Math.min(2, concurrency), async (a) => {
-      progress(`그림 ${++n}/${todo.length}`)
+      progress(t('그림 {n}/{total}', { n: ++n, total: todo.length }))
       try {
         const b64 = await fs.readB64(ctx.abs(a.rel))
         await retry(() => store.putBinary(a.rel, b64, mimeOf(a.rel)))
@@ -371,7 +390,7 @@ export async function syncRepo({ root, store, dav, fs, device, deviceName = devi
   repoState.slowAt = Date.now()
   repoState.catalog = stat.catalog.map((c) => ({ path: c.path }))
   await checkpoint()
-  progress('끝')
+  progress(t('끝'))
   return stat
 }
 

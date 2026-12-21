@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { confirm } from '@tauri-apps/plugin-dialog'
+import { t } from '@md/editor-tiptap'
 import { isTauri } from './core.js'
 import {
   checkName, createDir, createNote, deletePath, dirOf, isInside, join, renamePath, samePath,
@@ -42,27 +43,26 @@ export default function useTreeOps({ onOpen, onPathChanged, remote = false, onFe
 
   const closeMenu = useCallback(() => setMenu(null), [])
 
-  const remove = useCallback(async (t) => {
+  const remove = useCallback(async (it) => {
     // 원격이 붙은 저장소에서 지우면 다른 기기에서도 지워진다 — 그 말을 해 둔다
     const q = remote
-      ? `"${t.name}" 을(를) 지울까요?
-원격과 다른 기기에서도 지워집니다. (원격의 이력에는 남습니다)`
-      : `"${t.name}" 을(를) 휴지통으로 보낼까요?`
+      ? t('"{name}" 을(를) 지울까요?\n원격과 다른 기기에서도 지워집니다. (원격의 이력에는 남습니다)', { name: it.name })
+      : t('"{name}" 을(를) 휴지통으로 보낼까요?', { name: it.name })
     const ok = isTauri
-      ? await confirm(q, { title: '삭제', kind: 'warning' })
+      ? await confirm(q, { title: t('삭제'), kind: 'warning' })
       : window.confirm(q)
     if (!ok) return
     try {
       // 받지 않은 ☁ 문서는 로컬에 없다 — 원격에서만 지운다 (onPathChanged → 동기화)
-      if (!t.remote) await deletePath(t.path)
-      refresh(dirOf(t.path))
-      onPathChanged?.(t.path, null, 'delete')
+      if (!it.remote) await deletePath(it.path)
+      refresh(dirOf(it.path))
+      onPathChanged?.(it.path, null, 'delete')
     } catch (e) { fail(e) }
   }, [refresh, onPathChanged, fail, remote])
 
-  const startRename = useCallback((t) => {
-    if (!t || t.isRoot) return
-    setDialog({ kind: 'rename', target: t, value: t.name })
+  const startRename = useCallback((it) => {
+    if (!it || it.isRoot) return
+    setDialog({ kind: 'rename', target: it, value: it.name })
   }, [])
 
   /**
@@ -76,11 +76,11 @@ export default function useTreeOps({ onOpen, onPathChanged, remote = false, onFe
     const from = entry.path
     const parent = dirOf(from)
     if (samePath(parent, toDir)) {
-      fail('이미 그 폴더에 있습니다. 같은 폴더 안에서는 순서를 바꿀 수 없습니다.')
+      fail(t('이미 그 폴더에 있습니다. 같은 폴더 안에서는 순서를 바꿀 수 없습니다.'))
       return
     }
     if (entry.is_dir && (samePath(from, toDir) || isInside(toDir, from))) {
-      fail('폴더를 자기 자신 안으로 옮길 수 없습니다.')
+      fail(t('폴더를 자기 자신 안으로 옮길 수 없습니다.'))
       return
     }
     const to = join(toDir, entry.name)
@@ -93,42 +93,42 @@ export default function useTreeOps({ onOpen, onPathChanged, remote = false, onFe
   }, [refresh, onPathChanged, fail])
 
   /** 문서를 MDNotePad+ 단순 모드 새 창으로 · 폴더를 탐색기로 */
-  const openElsewhere = useCallback(async (t) => {
+  const openElsewhere = useCallback(async (it) => {
     try {
-      if (t.is_dir) await openInExplorer(t.path)
+      if (it.is_dir) await openInExplorer(it.path)
       else {
-        await openSimple(t.path)
-        say(`새 창(단순 모드)으로 열었습니다 — ${t.name}`, true)
+        await openSimple(it.path)
+        say(t('새 창(단순 모드)으로 열었습니다 — {name}', { name: it.name }), true)
       }
     } catch (e) { fail(e) }
   }, [say, fail])
 
-  const copyPath = useCallback(async (t) => {
+  const copyPath = useCallback(async (it) => {
     try {
-      await copyText(t.path)
-      say('경로를 복사했습니다', true)
+      await copyText(it.path)
+      say(t('경로를 복사했습니다'), true)
     } catch (e) { fail(e) }
   }, [say, fail])
 
   /** 지금 누른 자리에서 할 수 있는 것들 */
-  const menuItems = useCallback((t) => {
+  const menuItems = useCallback((it) => {
     const items = []
     // 받지 않은 ☁ 것 — 열면 받는다. 이름 바꾸기·옮기기는 받은 뒤에
-    if (t.remote) {
-      if (!t.is_dir) items.push({ label: '받아서 열기', run: () => onOpen(t.path) })
-      items.push({ label: '경로 복사', run: () => copyPath(t) })
+    if (it.remote) {
+      if (!it.is_dir) items.push({ label: t('받아서 열기'), run: () => onOpen(it.path) })
+      items.push({ label: t('경로 복사'), run: () => copyPath(it) })
       items.push({ sep: true })
-      items.push({ label: '삭제 (원격에서)', danger: true, run: () => remove(t) })
+      items.push({ label: t('삭제 (원격에서)'), danger: true, run: () => remove(it) })
       return items
     }
-    if (t.is_dir) {
-      items.push({ label: '새 노트', run: () => setDialog({ kind: 'note', parent: t.path, value: '' }) })
-      items.push({ label: '새 폴더', run: () => setDialog({ kind: 'dir', parent: t.path, value: '' }) })
+    if (it.is_dir) {
+      items.push({ label: t('새 노트'), run: () => setDialog({ kind: 'note', parent: it.path, value: '' }) })
+      items.push({ label: t('새 폴더'), run: () => setDialog({ kind: 'dir', parent: it.path, value: '' }) })
       // 원격에만 있는(☁) 문서를 이 폴더 아래 전부 받는다 — 열 때마다 받지 않고 미리 (오프라인 · 폰)
       if (remote && onFetchAll) {
-        items.push({ label: '⬇ 원격 문서 모두 받기 (이 폴더 아래)', run: async () => {
-          const n = await onFetchAll(t.isRoot ? null : t.path)
-          say(n ? `원격 문서 ${n}개를 받는 중…` : '받을 문서가 없습니다 — 모두 받아 두었습니다', true)
+        items.push({ label: t('⬇ 원격 문서 모두 받기 (이 폴더 아래)'), run: async () => {
+          const n = await onFetchAll(it.isRoot ? null : it.path)
+          say(n ? t('원격 문서 {n}개를 받는 중…', { n }) : t('받을 문서가 없습니다 — 모두 받아 두었습니다'), true)
         } })
       }
     }
@@ -136,24 +136,24 @@ export default function useTreeOps({ onOpen, onPathChanged, remote = false, onFe
     if (items.length) items.push({ sep: true })
     // 바깥으로 — 폰에는 탐색기도 새 창도 없다
     if (!IS_MOBILE) {
-      items.push(t.is_dir
-        ? { label: '탐색기에서 열기', run: () => openElsewhere(t) }
-        : { label: '단순 모드로 열기 (새 창)', run: () => openElsewhere(t) })
+      items.push(it.is_dir
+        ? { label: t('탐색기에서 열기'), run: () => openElsewhere(it) }
+        : { label: t('단순 모드로 열기 (새 창)'), run: () => openElsewhere(it) })
     }
-    items.push({ label: '경로 복사', run: () => copyPath(t) })
+    items.push({ label: t('경로 복사'), run: () => copyPath(it) })
 
-    if (!t.isRoot) {
+    if (!it.isRoot) {
       items.push({ sep: true })
-      items.push({ label: '이름 바꾸기 (F2)', run: () => startRename(t) })
-      items.push({ label: '삭제 (휴지통으로)', danger: true, run: () => remove(t) })
+      items.push({ label: t('이름 바꾸기 (F2)'), run: () => startRename(it) })
+      items.push({ label: t('삭제 (휴지통으로)'), danger: true, run: () => remove(it) })
     }
     return items
   }, [remove, startRename, openElsewhere, copyPath, onOpen, onFetchAll, remote, say])
 
   const dialogTitle = dialog && (
-    dialog.kind === 'note' ? '새 노트'
-      : dialog.kind === 'dir' ? '새 폴더'
-        : '이름 바꾸기'
+    dialog.kind === 'note' ? t('새 노트')
+      : dialog.kind === 'dir' ? t('새 폴더')
+        : t('이름 바꾸기')
   )
 
   const checkDialogName = useCallback((raw) => (

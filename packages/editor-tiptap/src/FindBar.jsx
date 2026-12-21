@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { setQuery, step, findState, clearFind } from './find.js'
+import { t, useLang } from './i18n.js'
 
 /*
  * Ctrl+F 찾기 줄. **오른쪽 본문 안에서만** 찾는다 (저장소 전체 검색은 왼쪽 검색 칸).
@@ -18,6 +19,7 @@ function textMatches(value, query) {
 }
 
 export default function FindBar({ getEditor, getTextarea, initial, onClose }) {
+  useLang()
   const [query, setQ] = useState(initial ?? '')
   const [count, setCount] = useState({ at: 0, total: 0 })
   const input = useRef(null)
@@ -72,16 +74,16 @@ export default function FindBar({ getEditor, getTextarea, initial, onClose }) {
 
   return (
     <div className="tt-findbar" onMouseDown={(e) => { if (e.target.tagName !== 'INPUT') e.preventDefault() }}>
-      <input ref={input} value={query} placeholder="문서에서 찾기" spellCheck={false}
+      <input ref={input} value={query} placeholder={t('문서에서 찾기')} spellCheck={false}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1) }
           else if (e.key === 'Escape') { e.preventDefault(); close() }
         }} />
-      <span className="count">{query ? (count.total ? `${count.at}/${count.total}` : '없음') : ''}</span>
-      <button type="button" title="이전 (Shift+Enter)" onClick={() => go(-1)}>↑</button>
-      <button type="button" title="다음 (Enter)" onClick={() => go(1)}>↓</button>
-      <button type="button" title="닫기 (Esc)" onClick={close}>✕</button>
+      <span className="count">{query ? (count.total ? `${count.at}/${count.total}` : t('없음')) : ''}</span>
+      <button type="button" title={t('이전 (Shift+Enter)')} onClick={() => go(-1)}>↑</button>
+      <button type="button" title={t('다음 (Enter)')} onClick={() => go(1)}>↓</button>
+      <button type="button" title={t('닫기 (Esc)')} onClick={close}>✕</button>
     </div>
   )
 }

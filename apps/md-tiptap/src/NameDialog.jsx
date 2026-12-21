@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { t, useLang } from '@md/editor-tiptap'
 
 /**
  * 이름을 받는 작은 창. 새 폴더 · 새 노트 · 이름 바꾸기가 함께 쓴다.
@@ -6,7 +7,8 @@ import React, { useEffect, useRef, useState } from 'react'
  * Tauri 의 대화상자에는 글자를 받는 것이 없어서 직접 만든다.
  * 이름 바꾸기일 때는 확장자를 뺀 부분만 선택해 둔다 — 대개 그 부분만 고친다.
  */
-export default function NameDialog({ title, value = '', okLabel = '확인', check, onOk, onCancel }) {
+export default function NameDialog({ title, value = '', okLabel, check, onOk, onCancel }) {
+  useLang()
   const [text, setText] = useState(value)
   const [error, setError] = useState('')
   const ref = useRef(null)
@@ -41,8 +43,8 @@ export default function NameDialog({ title, value = '', okLabel = '확인', chec
         />
         {error && <div className="modal-error">{error}</div>}
         <div className="modal-buttons">
-          <button className="primary" onClick={submit}>{okLabel}</button>
-          <button onClick={onCancel}>취소</button>
+          <button className="primary" onClick={submit}>{okLabel ?? t('확인')}</button>
+          <button onClick={onCancel}>{t('취소')}</button>
         </div>
       </div>
     </div>

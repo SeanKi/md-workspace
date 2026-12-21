@@ -1,6 +1,7 @@
 import { followHref, resolveHref } from '@md/editor-core/src/linkNav.js'
 import { followWiki } from './wikilinks.js'
 import { revealIn } from './reveal.js'
+import { t } from './i18n.js'
 
 const OPENABLE = /\.(md|markdown|mdx|txt)$/i
 
@@ -66,7 +67,7 @@ export function attachLinkClicks(view, getCtx, getEditor) {
   // 마우스를 올리면 어디로 가는지와 어떻게 가는지를 알려 준다
   const onOver = (e) => {
     const a = e.target?.closest?.('a[href]')
-    if (a && view.dom.contains(a) && !a.title) a.title = `${hrefAt(view, a)} — Ctrl+클릭으로 열기`
+    if (a && view.dom.contains(a) && !a.title) a.title = t('{href} — Ctrl+클릭으로 열기', { href: hrefAt(view, a) })
   }
   // 가운데 단추를 누르는 순간 생기는 자동 스크롤 표시도 막는다
   const onDown = (e) => { if (e.button === 1 && e.target?.closest?.('a[href]')) e.preventDefault() }

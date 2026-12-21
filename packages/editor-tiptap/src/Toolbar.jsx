@@ -3,6 +3,7 @@ import { useEditorState } from '@tiptap/react'
 import { pickImages } from './images.js'
 import ColorButton from './ColorButton.jsx'
 import TableTools from './TableTools.jsx'
+import { t, useLang } from './i18n.js'
 
 /*
  * 툴바. 상태(굵게가 켜졌나 등)는 `useEditorState` 로 고른 것만 구독한다 — 글자 하나마다
@@ -28,6 +29,7 @@ const BLOCKS = [
 ]
 
 export default function Toolbar({ editor, ctxRef, extra, onLink }) {
+  useLang()
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -45,31 +47,31 @@ export default function Toolbar({ editor, ctxRef, extra, onLink }) {
 
   return (
     <div className="tt-toolbar" onMouseDown={(e) => { if (e.target.tagName !== 'SELECT') keep(e) }}>
-      <Btn title="되돌리기 (Ctrl+Z)" disabled={!s.canUndo} onClick={() => c().undo().run()}>↶</Btn>
-      <Btn title="다시 하기 (Ctrl+Y)" disabled={!s.canRedo} onClick={() => c().redo().run()}>↷</Btn>
+      <Btn title={t('되돌리기 (Ctrl+Z)')} disabled={!s.canUndo} onClick={() => c().undo().run()}>↶</Btn>
+      <Btn title={t('다시 하기 (Ctrl+Y)')} disabled={!s.canRedo} onClick={() => c().redo().run()}>↷</Btn>
       <span className="sep" />
-      <Btn title="굵게 (Ctrl+B)" on={s.bold} onClick={() => c().toggleBold().run()}><b>B</b></Btn>
-      <Btn title="기울임 (Ctrl+I)" on={s.italic} onClick={() => c().toggleItalic().run()}><i>I</i></Btn>
-      <Btn title="밑줄 (Ctrl+U)" on={s.underline} onClick={() => c().toggleUnderline().run()}><u>U</u></Btn>
-      <Btn title="취소선" on={s.strike} onClick={() => c().toggleStrike().run()}><s>S</s></Btn>
-      <Btn title="인라인 코드" on={s.code} onClick={() => c().toggleCode().run()}>{'</>'}</Btn>
+      <Btn title={t('굵게 (Ctrl+B)')} on={s.bold} onClick={() => c().toggleBold().run()}><b>B</b></Btn>
+      <Btn title={t('기울임 (Ctrl+I)')} on={s.italic} onClick={() => c().toggleItalic().run()}><i>I</i></Btn>
+      <Btn title={t('밑줄 (Ctrl+U)')} on={s.underline} onClick={() => c().toggleUnderline().run()}><u>U</u></Btn>
+      <Btn title={t('취소선')} on={s.strike} onClick={() => c().toggleStrike().run()}><s>S</s></Btn>
+      <Btn title={t('인라인 코드')} on={s.code} onClick={() => c().toggleCode().run()}>{'</>'}</Btn>
       <ColorButton editor={editor} kind="color" />
       <ColorButton editor={editor} kind="backgroundColor" />
       <span className="sep" />
-      <select value={s.block} title="문단 종류" onChange={(e) => setBlock(e.target.value)}>
-        {BLOCKS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      <select value={s.block} title={t('문단 종류')} onChange={(e) => setBlock(e.target.value)}>
+        {BLOCKS.map(([v, label]) => <option key={v} value={v}>{t(label)}</option>)}
       </select>
-      <Btn title="글머리 목록" on={s.bullet} onClick={() => c().toggleBulletList().run()}>•≡</Btn>
-      <Btn title="번호 목록" on={s.ordered} onClick={() => c().toggleOrderedList().run()}>1.≡</Btn>
-      <Btn title="할 일 목록" on={s.task} onClick={() => c().toggleTaskList().run()}>☑</Btn>
-      <Btn title="인용" on={s.quote} onClick={() => c().toggleBlockquote().run()}>❝</Btn>
+      <Btn title={t('글머리 목록')} on={s.bullet} onClick={() => c().toggleBulletList().run()}>•≡</Btn>
+      <Btn title={t('번호 목록')} on={s.ordered} onClick={() => c().toggleOrderedList().run()}>1.≡</Btn>
+      <Btn title={t('할 일 목록')} on={s.task} onClick={() => c().toggleTaskList().run()}>☑</Btn>
+      <Btn title={t('인용')} on={s.quote} onClick={() => c().toggleBlockquote().run()}>❝</Btn>
       <span className="sep" />
-      <Btn title="링크 (Ctrl+K)" on={s.link} onClick={onLink}>🔗</Btn>
-      <Btn title="표 넣기" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
-      <Btn title="이미지 넣기" onClick={() => pickImages(editor.view, ctxRef?.current)}>🖼</Btn>
-      <Btn title="코드블록" onClick={() => c().toggleCodeBlock().run()}>{'{ }'}</Btn>
-      <Btn title="Mermaid 다이어그램" onClick={() => c().setCodeBlock({ language: 'mermaid' }).run()}>◇</Btn>
-      <Btn title="구분선" onClick={() => c().setHorizontalRule().run()}>―</Btn>
+      <Btn title={t('링크 (Ctrl+K)')} on={s.link} onClick={onLink}>🔗</Btn>
+      <Btn title={t('표 넣기')} onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
+      <Btn title={t('이미지 넣기')} onClick={() => pickImages(editor.view, ctxRef?.current)}>🖼</Btn>
+      <Btn title={t('코드블록')} onClick={() => c().toggleCodeBlock().run()}>{'{ }'}</Btn>
+      <Btn title={t('Mermaid 다이어그램')} onClick={() => c().setCodeBlock({ language: 'mermaid' }).run()}>◇</Btn>
+      <Btn title={t('구분선')} onClick={() => c().setHorizontalRule().run()}>―</Btn>
       {s.table && <TableTools editor={editor} />}
       {extra && <><span className="grow" />{extra}</>}
     </div>

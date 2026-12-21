@@ -1,6 +1,7 @@
 import { invoke as rawInvoke } from '@tauri-apps/api/core'
 import { invoke } from '../core.js'
 import { davClient } from '@md/sync-core'
+import { t } from '@md/editor-tiptap'
 
 /*
  * 동기화 엔진(packages/sync-core)을 이 앱에 잇는다.
@@ -55,7 +56,7 @@ export function storeFor(repo, meter = null) {
     }
     return r
   }
-  return davClient(repo.remote, transport)
+  return davClient(repo.remote, transport, { t })
 }
 
 export const setPassword = (repo, password) => invoke('cred_set', { account: accountOf(repo.remote, repo.user), password })

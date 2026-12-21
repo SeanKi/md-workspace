@@ -2,6 +2,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import { invoke, note } from '@md/editor-core/src/diag.js'
 import { isTauri } from '@md/editor-core/src/tauriBridge.js'
 import { dirOf, previewImage } from '@md/editor-core/src/images.js'
+import { t } from './i18n.js'
 
 /*
  * 이미지 = **저장 경로**(마크다운에 적는 상대 경로)와 **표시 URL**(data URI)을 나눈다.
@@ -67,7 +68,7 @@ export async function saveImage(file, ctx) {
   // 브라우저에서는 파일을 쓸 수 없다 — 이 세션 동안만 보이는 주소로
   if (!isTauri) return URL.createObjectURL(file)
   const docPath = ctx?.path ?? await ctx?.ensureSaved?.()
-  if (!docPath) throw new Error('먼저 문서를 저장한 뒤 이미지를 넣어 주세요.')
+  if (!docPath) throw new Error(t('먼저 문서를 저장한 뒤 이미지를 넣어 주세요.'))
   // 설정에서 끌 수 있다 (imageShrink = false)
   if (ctx.imageShrink !== false) file = await shrinkImage(file, { maxSide: Number(ctx.imageMaxSide) || DEFAULT_MAX_SIDE })
   let ext = extOf(file.name || '')
@@ -101,7 +102,7 @@ async function insertImages(view, files, ctx) {
     } catch (e) {
       // 실패를 삼키지 않는다 (CLAUDE.md)
       note(`이미지 넣기 실패: ${e?.message ?? e}`)
-      alert(`이미지를 넣지 못했습니다.\n${e?.message ?? e}`)
+      alert(t('이미지를 넣지 못했습니다.\n{msg}', { msg: e?.message ?? e }))
     }
   }
 }

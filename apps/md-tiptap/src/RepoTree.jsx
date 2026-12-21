@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { t, useLang } from '@md/editor-tiptap'
 import { listDir } from './repos.js'
 import useTreeOps from './useTreeOps.js'
 import useTreeDrag from './useTreeDrag.js'
@@ -9,6 +10,7 @@ import NameDialog from './NameDialog.jsx'
 import RemoteLine from './sync/RemoteLine.jsx'
 
 export default function RepoTree({ repo, activePath, onOpen, onRemove, onMove, onView, first, last, gitTick, onPathChanged, sync, onSync, onRemote, onQr, onFetchAll, onPending }) {
+  useLang()
   // 원격이 붙은 저장소는 로컬이 캐시다 — 받지 않은 문서는 원격 목록(catalog)으로 ☁ 를 그린다
   const catalog = repo.remote ? (sync?.catalog ?? null) : null
   // 펼침 상태는 환경 파일에 남는다 (repo.open · repo.expanded) — 다음에 열 때 그대로
@@ -62,16 +64,16 @@ export default function RepoTree({ repo, activePath, onOpen, onRemove, onMove, o
         <span className="caret">{open ? '▾' : '▸'}</span>
         <span className="repo-name">{repo.name}</span>
         <span className="spacer" />
-        <button type="button" className="repo-refresh" title="새로고침 — 트리를 다시 읽고, 원격이 붙어 있으면 목록도 맞춘다"
+        <button type="button" className="repo-refresh" title={t('새로고침 — 트리를 다시 읽고, 원격이 붙어 있으면 목록도 맞춘다')}
                 onClick={(e) => { e.stopPropagation(); setTick((n) => n + 1); if (repo.remote) onSync?.() }}>↻</button>
         {/* 순서 바꾸기 — 끌기는 이미 "파일을 이 저장소로 옮기기" 라서 단추로 */}
         <span className="repo-move">
-          <button type="button" disabled={first} title="위로"
+          <button type="button" disabled={first} title={t('위로')}
                   onClick={(e) => { e.stopPropagation(); onMove?.(-1) }}>▲</button>
-          <button type="button" disabled={last} title="아래로"
+          <button type="button" disabled={last} title={t('아래로')}
                   onClick={(e) => { e.stopPropagation(); onMove?.(1) }}>▼</button>
         </span>
-        <span className="repo-x" title="저장소 제거"
+        <span className="repo-x" title={t('저장소 제거')}
               onClick={(e) => { e.stopPropagation(); onRemove(repo.id) }}>×</span>
       </div>
       <div className="repo-path" title={repo.path}>{repo.path}</div>
@@ -80,8 +82,8 @@ export default function RepoTree({ repo, activePath, onOpen, onRemove, onMove, o
       {ops.notice && <div className={'node ' + (ops.notice.ok ? 'ok' : 'err')}>{ops.notice.text}</div>}
       {open && (
         error ? <div className="node err">{error}</div>
-        : roots === null ? <div className="node muted">읽는 중…</div>
-        : roots.length === 0 ? <div className="node muted">(비어 있음) — 오른쪽 버튼으로 새 노트</div>
+        : roots === null ? <div className="node muted">{t('읽는 중…')}</div>
+        : roots.length === 0 ? <div className="node muted">{t('(비어 있음) — 오른쪽 버튼으로 새 노트')}</div>
         : roots.map((e) => (
             <TreeNode key={`${tick}:${e.path}`} repo={repo} entry={e} depth={0} exp={exp}
                       activePath={activePath} onOpen={onOpen} ops={ops} drag={drag} catalog={catalog} />
@@ -92,7 +94,7 @@ export default function RepoTree({ repo, activePath, onOpen, onRemove, onMove, o
       {drag.drag && (
         <div className="tree-ghost" style={{ left: drag.drag.x + 14, top: drag.drag.y + 10 }}>
           {drag.drag.entry.name}
-          <span>{drag.over ? '여기로 옮기기' : '폴더 위에 놓으세요'}</span>
+          <span>{drag.over ? t('여기로 옮기기') : t('폴더 위에 놓으세요')}</span>
         </div>
       )}
 
@@ -104,7 +106,7 @@ export default function RepoTree({ repo, activePath, onOpen, onRemove, onMove, o
         <NameDialog
           title={ops.dialogTitle}
           value={ops.dialog.value}
-          okLabel={ops.dialog.kind === 'rename' ? '이름 바꾸기' : '만들기'}
+          okLabel={ops.dialog.kind === 'rename' ? t('이름 바꾸기') : t('만들기')}
           check={ops.checkDialogName}
           onOk={ops.runDialog}
           onCancel={ops.cancelDialog}

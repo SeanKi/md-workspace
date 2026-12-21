@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useEditorState } from '@tiptap/react'
 import { wikiAt, followWiki } from './wikilinks.js'
 import { follow } from './links.js'
+import { t, useLang } from './i18n.js'
 
 /*
  * 링크 풍선. 커서가 링크 위에 있으면 링크 아래에 뜬다 (MDXEditor 의 링크 대화상자 자리).
@@ -14,6 +15,7 @@ import { follow } from './links.js'
 const keep = (e) => e.preventDefault()
 
 export default function LinkBubble({ editor, ctxRef, request, onDone }) {
+  useLang()
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -77,28 +79,28 @@ export default function LinkBubble({ editor, ctxRef, request, onDone }) {
     <div className="tt-link-bubble" ref={box} style={{ left, top }} onMouseDown={(e) => { if (e.target.tagName !== 'INPUT') keep(e) }}>
       {!editing && s.wiki && s.href === null ? (
         <>
-          <span className="wiki-tag">내부 링크</span>
-          <a href="#" title="열기" onClick={(e) => { e.preventDefault(); followWiki(s.wiki.name + (s.wiki.heading ? `#${s.wiki.heading}` : ''), ctxRef?.current, editor) }}>
-            {s.wiki.name || '이 문서'}{s.wiki.heading ? ` › ${s.wiki.heading}` : ''}
+          <span className="wiki-tag">{t('내부 링크')}</span>
+          <a href="#" title={t('열기')} onClick={(e) => { e.preventDefault(); followWiki(s.wiki.name + (s.wiki.heading ? `#${s.wiki.heading}` : ''), ctxRef?.current, editor) }}>
+            {s.wiki.name || t('이 문서')}{s.wiki.heading ? ` › ${s.wiki.heading}` : ''}
           </a>
-          <button type="button" onClick={() => followWiki(s.wiki.name + (s.wiki.heading ? `#${s.wiki.heading}` : ''), ctxRef?.current, editor)}>열기</button>
+          <button type="button" onClick={() => followWiki(s.wiki.name + (s.wiki.heading ? `#${s.wiki.heading}` : ''), ctxRef?.current, editor)}>{t('열기')}</button>
         </>
       ) : editing ? (
         <>
-          <input ref={input} value={value} placeholder="주소 또는 다른글.md · #제목" spellCheck={false}
+          <input ref={input} value={value} placeholder={t('주소 또는 다른글.md · #제목')} spellCheck={false}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') { e.preventDefault(); apply() }
               else if (e.key === 'Escape') { e.preventDefault(); close() }
             }} />
-          <button type="button" onClick={apply}>확인</button>
-          <button type="button" onClick={close}>취소</button>
+          <button type="button" onClick={apply}>{t('확인')}</button>
+          <button type="button" onClick={close}>{t('취소')}</button>
         </>
       ) : (
         <>
-          <a href={s.href} title="따라가기" onClick={(e) => { e.preventDefault(); follow(s.href, ctxRef?.current, editor) }}>{s.href || '(빈 주소)'}</a>
-          <button type="button" onClick={() => { setValue(s.href); setEditing(true) }}>편집</button>
-          <button type="button" onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}>해제</button>
+          <a href={s.href} title={t('따라가기')} onClick={(e) => { e.preventDefault(); follow(s.href, ctxRef?.current, editor) }}>{s.href || t('(빈 주소)')}</a>
+          <button type="button" onClick={() => { setValue(s.href); setEditing(true) }}>{t('편집')}</button>
+          <button type="button" onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}>{t('해제')}</button>
         </>
       )}
     </div>

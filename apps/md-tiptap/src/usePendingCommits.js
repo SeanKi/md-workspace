@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { repoOf } from './repos.js'
-import { gitCommit, opMessage, joinMessages } from './git.js'
+import { t } from '@md/editor-tiptap'
+import { gitCommit, opMessage, opStatus, joinMessages, gitDetail } from './git.js'
 
 /**
  * 트리에서 한 이름 바꾸기 · 옮기기 · 삭제를 모아 뒀다가 한 커밋으로 남긴다.
@@ -17,7 +18,8 @@ export default function usePendingCommits({ cfgRef, setStatus, setGitTick }) {
   const note = useCallback((kind, from, to) => {
     const repo = repoOf(cfgRef.current.repos, from)
     if (!repo || !kind) return
-    pending.current.push({ repoPath: repo.path, text: opMessage(kind, from, to) })
+    // text 는 커밋 메시지(이력 — 한국어 그대로), label 은 상태 줄에 보일 말(화면 언어)
+    pending.current.push({ repoPath: repo.path, text: opMessage(kind, from, to), label: opStatus(kind, from, to) })
   }, [cfgRef])
 
   const flush = useCallback(async () => {
@@ -27,19 +29,20 @@ export default function usePendingCommits({ cfgRef, setStatus, setGitTick }) {
     pending.current = []
 
     const byRepo = new Map()
-    for (const it of list) byRepo.set(it.repoPath, [...(byRepo.get(it.repoPath) ?? []), it.text])
+    for (const it of list) byRepo.set(it.repoPath, [...(byRepo.get(it.repoPath) ?? []), it])
 
-    for (const [repoPath, texts] of byRepo) {
+    for (const [repoPath, items] of byRepo) {
       if (!rs.some((r) => r.path === repoPath)) continue    // 그 사이에 저장소를 뺐다
       try {
-        const r = await gitCommit(repoPath, joinMessages(texts))
+        const r = await gitCommit(repoPath, joinMessages(items.map((it) => it.text)))
         if (r.committed) {
-          const more = texts.length > 1 ? ` 외 ${texts.length - 1}건` : ''
-          setStatus(`${texts[0]}${more} · ${r.detail}`)
+          const first = items[0].label
+          const head = items.length > 1 ? t('{first} 외 {n}건', { first, n: items.length - 1 }) : first
+          setStatus(`${head} · ${gitDetail(r.detail)}`)
           setGitTick((n) => n + 1)
         }
       } catch (e) {
-        setStatus(`커밋 실패: ${e}`)
+        setStatus(t('커밋 실패: {e}', { e }))
       }
     }
   }, [cfgRef, setStatus, setGitTick])

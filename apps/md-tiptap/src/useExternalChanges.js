@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '@md/editor-tiptap'
 import { invoke, isTauri, samePath } from './core.js'
 import { baseName } from './repos.js'
 
@@ -31,31 +32,31 @@ export default function useExternalChanges({ tabs, tabsRef, setTabs, setActiveId
         if (activeIdRef.current === x.id) setActiveId(id)
         return { ...x, id, content: text, dirty: false }
       }))
-      say(`${baseName(path)} 을(를) 다시 읽었습니다 — 밖에서 바뀌었습니다`)
+      say(t('{name} 을(를) 다시 읽었습니다 — 밖에서 바뀌었습니다', { name: baseName(path) }))
     } catch (e) {
-      say(`다시 읽을 수 없습니다: ${e}`)
+      say(t('다시 읽을 수 없습니다: {e}', { e }))
     }
   }, [setTabs, setActiveId, activeIdRef, say, liveRef])
 
   const onExternalChange = useCallback(async (path) => {
-    const t = tabsRef.current.find((x) => samePath(x.path, path))
-    if (!t) return
+    const tab = tabsRef.current.find((x) => samePath(x.path, path))
+    if (!tab) return
     let text = ''
     try {
-      text = await invoke('read_file', { path: t.path })
+      text = await invoke('read_file', { path: tab.path })
     } catch (e) {
-      say(`파일을 읽을 수 없습니다: ${e}`)
+      say(t('파일을 읽을 수 없습니다: {e}', { e }))
       return
     }
     // 바뀌었다는 알림이 와도 **내용이 지금 편집기와 같으면 묻지 않는다.** 동기화가 같은 내용으로 다시 쓰거나,
     // 다른 창(단순 모드)이 같은 문서를 같은 내용으로 저장하면 알림만 온다 — "바깥 적용 / 현재 적용" 을 물었는데
     // 비교 창에는 차이가 없던 것이 이것이다. 고친 것(●)이 있었어도 디스크와 같으니 저장할 것이 없다
-    if (same(text, liveOf(t))) {
-      if (t.dirty) setTabs((ts) => ts.map((x) => (x.id === t.id ? { ...x, dirty: false } : x)))
+    if (same(text, liveOf(tab))) {
+      if (tab.dirty) setTabs((ts) => ts.map((x) => (x.id === tab.id ? { ...x, dirty: false } : x)))
       return
     }
-    if (!t.dirty) { reloadTab(t.path, text); return }
-    setConflicts((c) => (c.some((x) => samePath(x.path, t.path)) ? c : [...c, { path: t.path, text, mine: liveOf(t) }]))
+    if (!tab.dirty) { reloadTab(tab.path, text); return }
+    setConflicts((c) => (c.some((x) => samePath(x.path, tab.path)) ? c : [...c, { path: tab.path, text, mine: liveOf(tab) }]))
   }, [tabsRef, reloadTab, say, liveOf, setTabs])
 
   // 이벤트 구독은 한 번만
@@ -94,14 +95,14 @@ export default function useExternalChanges({ tabs, tabsRef, setTabs, setActiveId
     const item = conflicts.find((x) => x.path === path)
     setConflicts((c) => c.filter((x) => x.path !== path))
     if (how === 'reload') { await reloadTab(path, item?.text); return }
-    const t = tabsRef.current.find((x) => samePath(x.path, path))
-    if (!t) return
+    const tab = tabsRef.current.find((x) => samePath(x.path, path))
+    if (!tab) return
     try {
-      await invoke('write_file', { path, contents: liveOf(t) })
-      setTabs((ts) => ts.map((x) => (x.id === t.id ? { ...x, dirty: false } : x)))
-      say(`${baseName(path)} 을(를) 내 내용으로 덮어썼습니다`)
+      await invoke('write_file', { path, contents: liveOf(tab) })
+      setTabs((ts) => ts.map((x) => (x.id === tab.id ? { ...x, dirty: false } : x)))
+      say(t('{name} 을(를) 내 내용으로 덮어썼습니다', { name: baseName(path) }))
     } catch (e) {
-      say(`저장 실패: ${e}`)
+      say(t('저장 실패: {e}', { e }))
     }
   }, [conflicts, tabsRef, setTabs, reloadTab, say, liveOf])
 

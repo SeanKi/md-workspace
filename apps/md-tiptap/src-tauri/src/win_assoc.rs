@@ -26,7 +26,10 @@ const EXTS: [&str; 3] = [".md", ".markdown", ".mdx"];
 // 두 앱을 함께 등록해도 서로의 등록을 덮지 않는다
 const PROG_ID: &str = "MDTiptap.md";
 const VERB: &str = "MDTiptap.Open";
-const MENU_TEXT: &str = "MDNotePad+로 열기";
+/// 탐색기에 보일 글 — 등록할 때 고른 화면 언어로 쓴다 (레지스트리라 나중에 바뀌지 않는다; 다시 등록하면 바뀐다)
+fn menu_text(en: bool) -> &'static str { if en { "Open with MDNotePad+" } else { "MDNotePad+로 열기" } }
+fn doc_kind(en: bool) -> &'static str { if en { "Markdown document" } else { "Markdown 문서" } }
+fn app_desc(en: bool) -> &'static str { if en { "WYSIWYG Markdown editor" } else { "마크다운 위지윅 편집기" } }
 /// "기본 앱" 목록에 보일 이름과 그 설명 키 (RegisteredApplications)
 const APP_NAME: &str = "MDNotePad+";
 const CAPS_KEY: &str = r"Software\MDNotePadPlus\Capabilities";
@@ -90,7 +93,7 @@ mod win {
         }
     }
 
-    pub fn register() -> Result<String, String> {
+    pub fn register(en: bool) -> Result<String, String> {
         let exe = current_exe()?;
         let app = exe_file_name(&exe);
         // 옵션 없이 = 단순 모드(메모장처럼)가 기본이다. 저장소·동기화는 `--sync` 로 띄운 전체 모드에서
@@ -99,7 +102,7 @@ mod win {
         let c = classes()?;
 
         // 1. ProgId — 실제로 파일을 여는 방법
-        set_default(&c, PROG_ID, "Markdown 문서")?;
+        set_default(&c, PROG_ID, doc_kind(en))?;
         set_default(&c, &format!(r"{PROG_ID}\DefaultIcon"), &icon)?;
         set_default(&c, &format!(r"{PROG_ID}\shell\open\command"), &command)?;
 
@@ -122,7 +125,7 @@ mod win {
 
             // 4. 우클릭 메뉴 — 기본 앱이 무엇이든 항상 보인다
             let verb = format!(r"SystemFileAssociations\{ext}\shell\{VERB}");
-            set_default(&c, &verb, MENU_TEXT)?;
+            set_default(&c, &verb, menu_text(en))?;
             let (vk, _) = c.create_subkey(&verb).map_err(|e| e.to_string())?;
             vk.set_value("Icon", &icon).map_err(|e| e.to_string())?;
             set_default(&c, &format!(r"{verb}\command"), &command)?;
@@ -133,7 +136,7 @@ mod win {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let (caps, _) = hkcu.create_subkey(CAPS_KEY).map_err(|e| e.to_string())?;
         caps.set_value("ApplicationName", &APP_NAME.to_string()).map_err(|e| e.to_string())?;
-        caps.set_value("ApplicationDescription", &"마크다운 위지윅 편집기".to_string()).map_err(|e| e.to_string())?;
+        caps.set_value("ApplicationDescription", &app_desc(en).to_string()).map_err(|e| e.to_string())?;
         let (fa, _) = hkcu.create_subkey(format!(r"{CAPS_KEY}\FileAssociations")).map_err(|e| e.to_string())?;
         for ext in EXTS {
             fa.set_value(ext, &PROG_ID.to_string()).map_err(|e| e.to_string())?;
@@ -208,7 +211,7 @@ mod win {
             current_exe: current_exe().unwrap_or_default(),
         }
     }
-    pub fn register() -> Result<String, String> {
+    pub fn register(_en: bool) -> Result<String, String> {
         Err("Windows 에서만 지원합니다.".into())
     }
     pub fn unregister() -> Result<String, String> {
@@ -225,8 +228,8 @@ pub fn assoc_status() -> AssocStatus {
 }
 
 #[tauri::command]
-pub fn assoc_register() -> Result<String, String> {
-    win::register()
+pub fn assoc_register(lang: Option<String>) -> Result<String, String> {
+    win::register(lang.as_deref() == Some("en"))
 }
 
 #[tauri::command]

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { t, useLang } from '@md/editor-tiptap'
 import { invoke, isTauri, note } from './core.js'
 
 /** 이 문서가 그 저장소 안인가 — `/` 와 `\` · 대소문자를 가리지 않는다 (Windows 경로) */
@@ -13,6 +14,7 @@ const MIN_H = 80
 
 /** 결과 칸 아래의 가로 나누기 막대. 끌어서 높이, 두 번 누르면 기본값 */
 function HSplit({ height, onHeight }) {
+  useLang()
   const start = (e) => {
     e.preventDefault()
     const y0 = e.clientY
@@ -29,7 +31,7 @@ function HSplit({ height, onHeight }) {
     window.addEventListener('pointerup', up)
   }
   return <div className="search-split" onPointerDown={start} onDoubleClick={() => onHeight?.(SEARCH_HEIGHT)}
-              title="끌어서 결과 칸 높이 조정 · 두 번 누르면 기본값"><span /></div>
+              title={t('끌어서 결과 칸 높이 조정 · 두 번 누르면 기본값')}><span /></div>
 }
 
 const DEBOUNCE = 220   // 타이핑이 멎으면 찾는다
@@ -83,6 +85,7 @@ async function run(repos, query) {
 }
 
 export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH_HEIGHT, onHeight }) {
+  useLang()
   const [query, setQuery] = useState('')
   const [scopeAll, setScopeAll] = useState(true)
   const [result, setResult] = useState(null)
@@ -117,7 +120,7 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
     const q = query.trim()
     if (!q || !isTauri) { setResult(null); setError(''); return }
     const mine = ++gen.current
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       setBusy(true)
       try {
         const r = await run(targets, q)
@@ -127,7 +130,7 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
       }
       if (mine === gen.current) setBusy(false)
     }, DEBOUNCE)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [query, scopeAll, repos.length, activePath, tick])   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -135,7 +138,7 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
       <div className="search-box">
         <input
           value={query}
-          placeholder="저장소에서 찾기"
+          placeholder={t('저장소에서 찾기')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }}
         />
@@ -146,12 +149,13 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
         <div className="search-meta">
           <label>
             <input type="checkbox" checked={scopeAll} onChange={(e) => setScopeAll(e.target.checked)} />
-            모든 저장소
+            {t('모든 저장소')}
           </label>
           <span className="spacer" />
-          {busy ? '찾는 중…'
+          {busy ? t('찾는 중…')
             : error ? ''
-              : result ? `${result.count}곳 · 파일 ${result.groups.length}개 · ${result.ms}ms${result.indexed ? '' : ' · 직접 훑음'}` : ''}
+              : result ? t('{n}곳 · 파일 {m}개 · {ms}ms', { n: result.count, m: result.groups.length, ms: result.ms })
+                + (result.indexed ? '' : ` · ${t('직접 훑음')}`) : ''}
         </div>
       )}
 
@@ -163,11 +167,11 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
       {error && <div className="search-err">{error}</div>}
 
       {!scopeAll && !targets.length && !busy && (
-        <div className="search-empty">지금 열린 문서가 등록된 저장소 안에 없어 찾을 곳이 없습니다 — "모든 저장소" 를 켜세요</div>
+        <div className="search-empty">{t('지금 열린 문서가 등록된 저장소 안에 없어 찾을 곳이 없습니다 — "모든 저장소" 를 켜세요')}</div>
       )}
 
       {result && result.groups.length === 0 && !busy && targets.length > 0 && (
-        <div className="search-empty">찾은 것이 없습니다 ({result.scanned}개 문서를 봤습니다)</div>
+        <div className="search-empty">{t('찾은 것이 없습니다 ({n}개 문서를 봤습니다)', { n: result.scanned })}</div>
       )}
 
       {result?.groups.map((g) => (
@@ -175,7 +179,7 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
           <div className="search-file" title={g.path} onClick={() => onOpen(g.path)}>
             📄 {g.name}
             <span className="search-repo">{g.repo}</span>
-            <span className="search-when" title={`수정 ${whenFull(g.modified)}`}>{whenShort(g.modified)}</span>
+            <span className="search-when" title={t('수정 {when}', { when: whenFull(g.modified) })}>{whenShort(g.modified)}</span>
           </div>
           {g.hits.map((h, i) => (
             <div key={i} className="search-hit" onClick={() => onOpen(h.path, [h.line, [...h.line].slice(h.start, h.end).join('')])}>
@@ -194,7 +198,7 @@ export default function SearchPanel({ repos, activePath, onOpen, height = SEARCH
         </div>
       ))}
 
-      {result?.truncated && <div className="search-empty">결과가 많아 일부만 보여줍니다.</div>}
+      {result?.truncated && <div className="search-empty">{t('결과가 많아 일부만 보여줍니다.')}</div>}
       </div>
       <HSplit height={height} onHeight={onHeight} />
       </>

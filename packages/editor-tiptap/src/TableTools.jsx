@@ -1,4 +1,5 @@
 import React from 'react'
+import { t, useLang } from './i18n.js'
 
 /* 커서가 표 안에 있을 때만 보이는 표 단추들 */
 
@@ -15,13 +16,14 @@ const ACTIONS = [
 ]
 
 export default function TableTools({ editor }) {
+  useLang()
   return (
     <span className="tt-table-tools">
       <span className="sep" />
       {ACTIONS.map(([cmd, title, label]) => (
-        <button key={cmd} type="button" title={title} aria-label={title} onMouseDown={keep}
+        <button key={cmd} type="button" title={t(title)} aria-label={t(title)} onMouseDown={keep}
           onClick={() => editor.chain().focus()[cmd]().run()}>
-          {label}
+          {t(label)}
         </button>
       ))}
     </span>

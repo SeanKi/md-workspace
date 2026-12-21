@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { syncRepo, markDeleted, fetchAsset, setContactChoice } from '@md/sync-core'
+import { t } from '@md/editor-tiptap'
 import { isTauri, note, invoke } from '../core.js'
 
 const IS_MOBILE = /Android|iPhone|iPad/i.test(navigator.userAgent)
@@ -45,7 +46,7 @@ export default function useSync({ repos, settings, update, ready, beforeSync, af
     if (!s.deviceId) return Promise.resolve(null)
     const prev = chains.current.get(repo.id) ?? Promise.resolve()
     const next = prev.catch(() => {}).then(async () => {
-      patch(repo.id, { busy: true, error: null, msg: opts.want?.length ? '받는 중…' : opts.full ? '전체 점검 중…' : '맞추는 중…' })
+      patch(repo.id, { busy: true, error: null, msg: opts.want?.length ? t('받는 중…') : opts.full ? t('전체 점검 중…') : t('맞추는 중…') })
       try {
         await cb.current.beforeSync?.(repo)
         const deviceName = s.deviceName || `PC-${s.deviceId.slice(-4)}`
@@ -55,24 +56,25 @@ export default function useSync({ repos, settings, update, ready, beforeSync, af
           root: repo.path, store: storeFor(repo, meter), fs: tauriFs,
           device: s.deviceId, deviceName, author: s.authorName || deviceName,
           want: opts.want ?? [], only: opts.only ?? null, full: !!opts.full,
-          progress: (m) => patch(repo.id, { msg: m }),
+          progress: (m) => patch(repo.id, { msg: m }), t,
         })
         const bits = []
         if (r.pulled) bits.push(`↓${r.pulled}`)
         if (r.pushed) bits.push(`↑${r.pushed}`)
-        if (r.conflicts) bits.push(`충돌 ${r.conflicts}`)
+        if (r.conflicts) bits.push(t('충돌 {n}', { n: r.conflicts }))
         // 몇 개가 실패해도 나머지는 맞췄다 — 실패한 것은 다음 번에 다시 (engine.js). 무엇이 왜인지는 .mdlog 에
         if (r.failed?.length) {
-          bits.push(`${r.failed.length}개 실패 — 다음에 다시`)
+          bits.push(t('{n}개 실패 — 다음에 다시', { n: r.failed.length }))
           for (const f of r.failed.slice(0, 20)) note(`동기화 일부 실패 ${repo.name}: ${f}`)
         }
         // 한 번에 얼마나 걸리고 얼마나 오갔나 — 느리다 싶을 때 볼 곳 (.mdlog · ⟳ 단추 풍선)
         const kb = (n) => (n < 1024 ? `${n}B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)}KB`)
-        const cost = `${((performance.now() - t0) / 1000).toFixed(1)}초 · 요청 ${meter.req} · ↑${kb(meter.up)} ↓${kb(meter.down)}${r.fast ? ' · 도장 그대로' : ''}`
+        const cost = t(r.fast ? '{sec}초 · 요청 {req} · ↑{up} ↓{down} · 도장 그대로' : '{sec}초 · 요청 {req} · ↑{up} ↓{down}',
+          { sec: ((performance.now() - t0) / 1000).toFixed(1), req: meter.req, up: kb(meter.up), down: kb(meter.down) })
         note(`동기화 ${repo.name}${opts.full ? ' (전체 점검)' : opts.only ? ' (저장한 것만)' : ''}: ${cost}`)
         // 처음 만난 문서(양쪽에 있는데 함께 맞춘 적 없음)는 방향을 고를 때까지 둔다 — 원격 줄에 "방향 고르기" 로 보인다
-        if (r.pending?.length) bits.push(`방향 고르기 ${r.pending.length}`)
-        patch(repo.id, { busy: false, at: Date.now(), catalog: r.catalog, msg: bits.join(' ') || '맞음', cost, pending: r.pending ?? [] })
+        if (r.pending?.length) bits.push(t('방향 고르기 {n}', { n: r.pending.length }))
+        patch(repo.id, { busy: false, at: Date.now(), catalog: r.catalog, msg: bits.join(' ') || t('맞음'), cost, pending: r.pending ?? [] })
         await cb.current.afterSync?.(repo, r)
         // 방금 쓴 것(받아 온 문서)이 폴더 감시로 되돌아오는 알림은 버린다
         quietUntil.current.set(repo.id, Date.now() + 2500)

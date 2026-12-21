@@ -89,6 +89,13 @@ fn changed(st: &mut Watched, k: &str) -> bool {
     let Ok(bytes) = std::fs::read(&orig) else {
         return false;
     };
+    // 우리가 쓰는 중이면 빈 파일이 보일 수 있다 — `fs::write` 는 먼저 비우고(이때 Modify 이벤트) 그다음 쓴다.
+    // 그 틈에 읽은 "빈 파일" 을 밖에서 바뀐 것으로 치면, 화면이 다시 읽을 때는 저장이 끝나 있어
+    // **그사이 친 몇 글자만큼** 다르다며 "밖에서 바뀌었습니다" 가 뜬다 (혼자 쓰는데도 자동 저장 때마다).
+    // 기록(known)도 고치지 않는다 — 곧 올 진짜 내용이 미리 알린 것과 맞아 조용히 지나간다
+    if bytes.is_empty() && st.expected.get(k).is_some_and(|l| !l.is_empty()) {
+        return false;
+    }
     let now = hash_bytes(&bytes);
     if now == known {
         return false;
@@ -237,6 +244,20 @@ mod tests {
         std::fs::write(&p, b"# hello world").unwrap();
         assert!(changed(&mut st, &key(&p)), "바뀌었으면 알린다");
         assert!(!changed(&mut st, &key(&p)), "같은 변경으로 두 번 알리지 않는다");
+    }
+
+    /// 자동 저장 중 감시 스레드가 "비운 직후" 를 읽는 경우 — 혼자 쓰는데 "밖에서 바뀌었습니다" 가 뜨던 것
+    #[test]
+    fn 우리가_쓰는_도중의_빈_파일은_알리지_않는다() {
+        let p = tmp("midwrite");
+        let mut st = watched_with(&p, b"# hello");
+        note_expected(&mut st, &p, b"# hello world");
+        std::fs::write(&p, b"").unwrap(); // fs::write 가 막 비운 순간
+        assert!(!changed(&mut st, &key(&p)), "쓰는 도중의 빈 파일");
+        std::fs::write(&p, b"# hello world").unwrap();
+        assert!(!changed(&mut st, &key(&p)), "다 쓴 내용은 우리가 알린 것");
+        std::fs::write(&p, b"").unwrap(); // 이제 기다리는 쓰기가 없다 — 밖에서 비운 것이다
+        assert!(changed(&mut st, &key(&p)), "밖에서 비운 것은 알린다");
     }
 
     #[test]

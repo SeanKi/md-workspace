@@ -399,3 +399,20 @@ test('저장소 찾기 — 상위 폴더 아래 동기화 저장소들만 고른
   // 저장소 주소 자체를 넣으면 그것 하나
   assert.deepEqual((await findRepos(w.server.client())).map((r) => r.self), [true])
 })
+
+test('내 원격 목록이 0바이트로 깨져도 멈추지 않는다 — 문서 머리에서 다시 짓고, 이어서 오간다', async () => {
+  const w = world()
+  const A = w.dev('A', { 'a.md': DOC, 'b.md': '# B\n' })
+  await A.sync()
+  const B = w.dev('B')
+  await B.fetchAll()
+  w.server.files.set('notes/.mdsync/devices/A/index.json', '')   // 올리다 끊긴 것
+  A.edit('a.md', DOC.replace('첫 문단', '고친 첫 문단'))
+  const r = await A.sync({ full: true })
+  assert.ok(r.failed.some((m) => m.includes('다시 지었습니다')))
+  const idx = JSON.parse(w.server.files.get('notes/.mdsync/devices/A/index.json'))
+  assert.deepEqual(Object.values(idx.docs).map((d) => d.path).sort(), ['a.md', 'b.md'])
+  await B.sync()
+  assert.match(B.read('a.md'), /고친 첫 문단/)
+  assert.equal(B.read('b.md'), '# B\n')
+})

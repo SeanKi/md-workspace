@@ -1,3 +1,4 @@
+import { t } from '@md/editor-tiptap'
 import { invoke, isTauri } from './core.js'
 
 /* 저장소 = { id, name, kind, path }. 지금은 로컬 폴더만 지원한다.
@@ -23,7 +24,7 @@ export function repoOf(repos, filePath) {
  * 누르면 그때 받는다 (App 의 openDoc).
  */
 export async function listDir(repo, path, catalog = null) {
-  if (repo.kind !== 'local') throw new Error(`아직 지원하지 않는 저장소 종류: ${repo.kind}`)
+  if (repo.kind !== 'local') throw new Error(t('아직 지원하지 않는 저장소 종류: {kind}', { kind: repo.kind }))
   // 원격에만 있는 폴더(☁)는 로컬에 아직 없다 — 그때는 원격 목록만으로 그린다
   const local = isTauri
     ? await invoke('read_dir', { path }).catch((e) => { if (catalog?.length) return []; throw e })

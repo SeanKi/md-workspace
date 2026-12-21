@@ -2436,3 +2436,52 @@ A 가 정말 필요한 경우는 하나뿐입니다 — **두 사람이 같은 �
 - [Tauri v2 — Asset protocol scope](https://v2.tauri.app/security/asset-protocol/)
 - [Tauri v2 discussion — asset 프로토콜로 이미지 표시하기](https://github.com/tauri-apps/tauri/discussions/11498)
 - [Yjs 공식 문서](https://docs.yjs.dev/)
+
+---
+
+## 2026-12-21 — v1.16.7 · 화면 언어(한국어 · English) · 깨진 원격 목록 복구 · 자기 저장을 "밖에서 바뀜" 으로 보던 것 · ini 이름
+
+### 1. 혼자 쓰는데 "파일이 밖에서 바뀌었습니다"
+
+`std::fs::write` 는 **먼저 비우고**(이때 Modify 이벤트) 그다음 쓴다. 감시 스레드가 그 틈에 읽으면 빈 파일의
+해시가 미리 알린 해시(`expect_write`)와 달라 "밖에서 바뀜" 으로 알리고, 화면이 다시 읽을 때는 저장이 끝나 있어
+**그사이 친 몇 글자만큼** 달라 비교 창이 떴다.
+
+- `watcher.rs changed()` — 기다리는 쓰기(expected)가 있는 파일에서 빈 파일이 보이면 무시하고 기록(known)도 고치지 않는다
+- 기다리는 쓰기가 없을 때 비워지면 여전히 알린다
+- 시험 `우리가_쓰는_도중의_빈_파일은_알리지_않는다`
+
+### 2. 원격의 내 `index.json` 이 0바이트 → 저장소 동기화가 통째로 멈춤
+
+`.mdlog` 에 `동기화 실패 <저장소>: Unexpected end of JSON input` 이 열흘 동안 하루 수백 번. 올리다 끊겨 빈 파일로 남은
+`devices/<나>/index.json` 을 `JSON.parse('')` 하다 첫머리에서 던졌다(`?? 'null'` 은 빈 문자열을 못 거른다).
+
+- 깨졌으면 `devices/<나>/docs/<키>.json`(문서 머리 — 목록 항목과 같은 rev · path · seen · deleted)에서 **다시 짓고**
+  `indexChanged` 로 올린다. 실제로 문서 420개 목록을 다시 지어 열흘 밀린 수정이 올라갔다
+- `stat.failed` 에 "다시 지었습니다" 를 한 번 남긴다
+- 시험 `내 원격 목록이 0바이트로 깨져도 멈추지 않는다`
+
+### 3. 화면 언어 — 한국어 · English
+
+- `@md/editor-tiptap` 의 `i18n.js` — **한국어 문장 자체가 열쇠** `t('저장소에서 찾기')`, 값은 `{n}` 자리표시.
+  사전에 없으면 한국어가 나올 뿐 깨지지 않는다. `useLang()` 으로 memo 된 컴포넌트도 다시 그린다
+- 사전 셋: 편집기 `i18n-en.js` · 앱 `i18n/en-app.js` · 설정과 동기화 `i18n/en-sync.js` (약 360개)
+- 설정 `lang` — '' 이면 `navigator.language` (ko 가 아니면 en)
+- `sync-core` 는 편집기 패키지에 기대지 않는다 — `syncRepo({ t })` · `davClient(..., { t })` 로 받고 기본은 한국어
+- Rust 가 돌려주는 글(git `커밋 <hash>` · `변경 없음`, 파일 연결 결과)은 JS 에서 맞춰 번역 (`gitDetail`, `fromRust`)
+- 탐색기 우클릭 글은 레지스트리라 **등록할 때의 언어**로 들어간다 (`assoc_register { lang }`)
+- 그대로 둔 것: git 커밋 메시지 · 문서에 들어가는 충돌 인용 · 디스크에 만드는 기본 이름 · `.mdlog` · Rust 오류 문구
+- 같은 열쇠에 다른 영어가 필요하면 열쇠를 나눈다 (링크 "해제" vs 파일 연결 "연결 해제")
+
+### 4. `MDTiptap.ini` → `MDNotePad+.ini`
+
+`config.rs migrate()` — 새 이름이 없고 옛 이름만 있으면 `rename`. 실패하면 옛 파일을 그대로 쓴다(설정을 잃지 않게).
+둘 다 있으면 옛 것은 건드리지 않는다. 시험 `옛_이름만_있으면_새_이름으로_바꾼다`.
+
+### 남은 것
+
+자동 커밋이 같은 저장소에서 동시에 돌아 `index.lock` 이 이미 있다는 오류가 잦다(커밋은 사이사이 된다). 한 줄로 세울 것.
+
+### 검증
+
+`cargo test -p md-core` 27 · `-p md-tiptap` 11 · sync-core 26 통과 · 사전 자리표시 짝 361개 · 브라우저에서 언어 전환 확인 · 실사용 PC 배포 후 원격 목록 복구 확인
